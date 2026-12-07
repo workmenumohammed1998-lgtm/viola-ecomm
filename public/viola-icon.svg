@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="شعار فيولا">
+  <defs>
+    <linearGradient id="viola-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FDF5F7" />
+      <stop offset="100%" stop-color="#FCE8EE" />
+    </linearGradient>
+    <linearGradient id="viola-arc" x1="0.15" y1="0.1" x2="0.85" y2="0.9">
+      <stop offset="0%" stop-color="#9E1F58" />
+      <stop offset="55%" stop-color="#9E1B54" />
+      <stop offset="100%" stop-color="#D85A8A" />
+    </linearGradient>
+  </defs>
+
+  <rect width="120" height="120" rx="30" fill="url(#viola-bg)" />
+  <rect x="2" y="2" width="116" height="116" rx="28" fill="none" stroke="#F2D2DC" stroke-width="2" />
+
+  <path d="M 86 22 A 45 45 0 0 0 18 62 A 45 45 0 0 0 84 102" fill="none" stroke="#C99363" stroke-width="2.4" stroke-linecap="round" />
+  <path d="M 88 28 A 38 38 0 1 0 88 94 A 31 31 0 1 1 88 28 Z" fill="url(#viola-arc)" />
+
+  <path d="M 56 54 C 46 39, 36 33, 27 35 C 33 45, 44 52, 56 54 Z" fill="#D85A8A" />
+  <path d="M 60 52 C 62 35, 72 22, 86 20 C 83 34, 73 45, 60 52 Z" fill="#9E1F58" />
+  <path d="M 66 55 C 76 43, 90 39, 98 44 C 90 53, 77 57, 66 55 Z" fill="#C99363" opacity="0.9" />
+
+  <circle cx="47" cy="31" r="3.2" fill="#D85A8A" />
+  <circle cx="57" cy="25" r="2.8" fill="#C99363" />
+  <circle cx="67" cy="30" r="2.8" fill="#D85A8A" />
+
+  <path d="M 64 53 L 82 29" stroke="#9E1F58" stroke-width="6.5" stroke-linecap="round" />
+  <path d="M 64 53 L 82 29" stroke="#C99363" stroke-width="1.5" stroke-linecap="round" />
+
+  <path d="M 34 54 H 86 C 85 73, 73 84, 60 84 C 47 84, 35 73, 34 54 Z" fill="url(#viola-arc)" />
+  <rect x="31" y="50" width="58" height="6" rx="3" fill="#9E1F58" />
+  <path d="M 46 84 H 74 L 78 90 H 42 Z" fill="#9E1F58" />
+
+  <text x="60" y="96" text-anchor="middle" font-family="'Cairo', sans-serif" font-weight="800" font-size="28" fill="#9E1F58" stroke="#FDF5F7" stroke-width="4" paint-order="stroke">فيولا</text>
+</svg>

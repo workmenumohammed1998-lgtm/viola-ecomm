@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 220" role="img" aria-label="شعار شركة فيولا للمنتجات الطبيعية">
+  <defs>
+    <linearGradient id="v-arc" x1="0.15" y1="0.1" x2="0.85" y2="0.9">
+      <stop offset="0%" stop-color="#9E1F58" />
+      <stop offset="55%" stop-color="#9E1B54" />
+      <stop offset="100%" stop-color="#D85A8A" />
+    </linearGradient>
+    <linearGradient id="v-gold" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="transparent" />
+      <stop offset="25%" stop-color="#C99363" />
+      <stop offset="75%" stop-color="#C99363" />
+      <stop offset="100%" stop-color="transparent" />
+    </linearGradient>
+  </defs>
+
+  <path d="M 188 18 A 54 54 0 0 0 112 66 A 54 54 0 0 0 188 114" fill="none" stroke="#C99363" stroke-width="2.4" stroke-linecap="round" />
+  <path d="M 192 26 A 46 46 0 1 0 192 106 A 39 39 0 1 1 192 26 Z" fill="url(#v-arc)" />
+
+  <path d="M 156 60 C 146 44, 134 38, 125 40 C 132 51, 144 58, 156 60 Z" fill="#D85A8A" />
+  <path d="M 161 58 C 163 40, 174 27, 188 25 C 185 39, 174 51, 161 58 Z" fill="#9E1F58" />
+  <path d="M 168 62 C 178 49, 192 45, 201 50 C 192 59, 179 64, 168 62 Z" fill="#C99363" opacity="0.9" />
+
+  <circle cx="147" cy="36" r="3.6" fill="#D85A8A" />
+  <circle cx="159" cy="29" r="3.1" fill="#C99363" />
+  <circle cx="171" cy="35" r="3.1" fill="#D85A8A" />
+
+  <path d="M 166 59 L 185 34" stroke="#9E1F58" stroke-width="7" stroke-linecap="round" />
+  <path d="M 166 59 L 185 34" stroke="#C99363" stroke-width="1.6" stroke-linecap="round" />
+
+  <path d="M 132 60 H 190 C 189 80, 176 92, 161 92 C 146 92, 133 80, 132 60 Z" fill="url(#v-arc)" />
+  <rect x="129" y="56" width="64" height="6.5" rx="3.2" fill="#9E1F58" />
+  <path d="M 146 92 H 176 L 180 98 H 142 Z" fill="#9E1F58" />
+
+  <text x="160" y="108" text-anchor="middle" font-family="'Cairo', sans-serif" font-weight="800" font-size="34" fill="#9E1F58" stroke="#FFFFFF" stroke-width="4.5" paint-order="stroke">فيولا</text>
+
+  <rect x="40" y="124" width="240" height="1.5" fill="url(#v-gold)" />
+  <text x="160" y="146" text-anchor="middle" font-family="'Cairo', sans-serif" font-weight="800" font-size="14" fill="#4A152B">شركة فيولا للمنتجات الطبيعية</text>
+  <text x="160" y="166" text-anchor="middle" font-family="'Montserrat', sans-serif" font-weight="600" font-size="11" letter-spacing="0.8" fill="#7A4A5E">Viola Natural Products Company</text>
+  <rect x="60" y="176" width="200" height="1.2" fill="url(#v-gold)" />
+
+  <g transform="translate(160, 196)">
+    <path d="M 0 -10 C 4 -4, 4 4, 0 8 C -4 4, -4 -4, 0 -10 Z" fill="#C99363" />
+    <path d="M 0 8 C 8 5, 13 -1, 11 -7 C 6 -5, 2 1, 0 8 Z" fill="#D85A8A" opacity="0.88" />
+    <path d="M 0 8 C -8 5, -13 -1, -11 -7 C -6 -5, -2 1, 0 8 Z" fill="#D85A8A" opacity="0.88" />
+    <path d="M 0 8 C 11 7, 17 2, 16 -2 C 11 -1, 5 3, 0 8 Z" fill="#C99363" opacity="0.72" />
+    <path d="M 0 8 C -11 7, -17 2, -16 -2 C -11 -1, -5 3, 0 8 Z" fill="#C99363" opacity="0.72" />
+  </g>
+</svg>

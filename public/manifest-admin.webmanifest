@@ -1,0 +1,59 @@
+{
+  "id": "/admin",
+  "name": "فيولا — لوحة الإدارة",
+  "short_name": "فيولا إدارة",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/admin",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FBF5F6",
+  "theme_color": "#B2456E",
+  "description": "لوحة تحكم شركة فيولا للمنتجات الطبيعية — متابعة الطلبات والمنتجات والفواتير والإعدادات.",
+  "categories": ["business", "productivity"],
+  "prefer_related_applications": false,
+  "icons": [
+    {
+      "src": "/viola-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "إدارة الطلبات",
+      "short_name": "الطلبات",
+      "description": "متابعة وتحديث طلبات الزبائن وتأكيد الدفع",
+      "url": "/admin/orders",
+      "icons": [{ "src": "/viola-icon.svg", "sizes": "192x192" }]
+    },
+    {
+      "name": "إدارة المنتجات",
+      "short_name": "المنتجات",
+      "description": "إضافة وتعديل المنتجات والمخزون والتسعير",
+      "url": "/admin/products",
+      "icons": [{ "src": "/viola-icon.svg", "sizes": "192x192" }]
+    },
+    {
+      "name": "إعدادات المتجر",
+      "short_name": "الإعدادات",
+      "description": "ضبط بيانات المتجر والشحن والدفع والتواصل",
+      "url": "/admin/settings",
+      "icons": [{ "src": "/viola-icon.svg", "sizes": "192x192" }]
+    }
+  ]
+}
