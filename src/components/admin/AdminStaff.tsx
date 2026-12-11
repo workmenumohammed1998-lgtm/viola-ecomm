@@ -10,7 +10,6 @@ import {
   XCircle,
   Key,
   Lock,
-  Mail,
   Phone,
   User,
   Sparkles,
@@ -147,15 +146,6 @@ export default function AdminStaff({ currentUser, notify }: Props) {
       notify('يرجى ملء الاسم واسم المستخدم للدخول', 'error')
       return
     }
-    const cleanEmail = draft.email.trim().toLowerCase()
-    if (!editingStaff && !cleanEmail) {
-      notify('يرجى إدخال البريد الإلكتروني لحساب الموظف في Supabase Auth', 'error')
-      return
-    }
-    if (!editingStaff && !/^\S+@\S+\.\S+$/.test(cleanEmail)) {
-      notify('يرجى إدخال بريد إلكتروني صحيح للموظف', 'error')
-      return
-    }
     if (cleanUsername.length < 3) {
       notify('اسم المستخدم يجب أن لا يقل عن 3 أحرف', 'error')
       return
@@ -190,7 +180,6 @@ export default function AdminStaff({ currentUser, notify }: Props) {
         await createStaffMember({
           name: draft.name.trim(),
           username: cleanUsername,
-          email: cleanEmail,
           phone: draft.phone.trim() || undefined,
           password: draft.password.trim(),
           role: draft.role,
@@ -199,7 +188,7 @@ export default function AdminStaff({ currentUser, notify }: Props) {
           status: draft.status,
           notes: draft.notes.trim() || undefined,
         })
-        notify('تم إنشاء حساب الموظف الجديد وتفعيله — يمكنه الدخول بالبريد أو اسم المستخدم.', 'success')
+        notify('تم إنشاء حساب الموظف الجديد — يمكنه الدخول باسم المستخدم وكلمة المرور.', 'success')
       }
       setModalOpen(false)
       await loadStaff()
@@ -556,26 +545,6 @@ export default function AdminStaff({ currentUser, notify }: Props) {
 
                 <div>
                   <label className="block text-xs font-semibold text-[#4F1B30] mb-1.5">
-                    البريد الإلكتروني لحساب الدخول { !editingStaff && <span className="text-red-500">*</span> }
-                  </label>
-                  <div className="relative">
-                    <Mail className="w-4 h-4 text-[#855A6B] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      required={!editingStaff}
-                      type="email"
-                      dir="ltr"
-                      value={draft.email}
-                      disabled={!!editingStaff}
-                      onChange={e => setDraft(d => ({ ...d, email: e.target.value.trim().toLowerCase() }))}
-                      placeholder="employee@example.com"
-                      className="w-full bg-[#FBF5F6] border border-[#EED5DF] rounded-xl pr-9 pl-3 py-2.5 text-xs text-[#4F1B30] font-mono text-left outline-none focus:border-[#B2456E] disabled:opacity-60"
-                    />
-                  </div>
-                  <p className="text-[10px] text-[#855A6B] mt-1">مطلوب لإنشاء حساب Supabase Auth وتسجيل الدخول بأمان.</p>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-[#4F1B30] mb-1.5">
                     رقم الهاتف (واتساب)
                   </label>
                   <div className="relative">
@@ -597,7 +566,7 @@ export default function AdminStaff({ currentUser, notify }: Props) {
                     <Key className="w-4 h-4 text-[#855A6B] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
                       required={!editingStaff}
-                      type="text"
+                      type="password"
                       minLength={6}
                       value={draft.password}
                       onChange={e => setDraft(d => ({ ...d, password: e.target.value }))}
@@ -607,7 +576,7 @@ export default function AdminStaff({ currentUser, notify }: Props) {
                   </div>
                   <p className="text-[11px] text-[#855A6B] mt-1.5 flex items-center gap-1.5">
                     <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                    <span>يتم إنشاء الحساب وتفعيله فوراً في Supabase Auth. يمكن للموظف الدخول بالبريد الإلكتروني أو اسم المستخدم.</span>
+                    <span>يتم إنشاء الحساب وتفعيله فوراً في Supabase Auth، والدخول يكون باسم المستخدم فقط.</span>
                   </p>
                 </div>
               </div>

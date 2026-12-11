@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import { Link, useLocation } from 'react-router-dom'
+import { formatStoreDateTime } from '../../utils/dateTime'
 import {
   LayoutDashboard,
   BarChart3,
@@ -125,6 +126,7 @@ export default function AdminLayout({
   onLogout,
   children,
   unseenOrdersCount = 0,
+  onClearUnseenOrders,
 }: Props) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [desktopCollapsed, setDesktopCollapsed] = useState(false)
@@ -133,6 +135,12 @@ export default function AdminLayout({
   const [settingsExpanded, setSettingsExpanded] = useState(true)
   const location = useLocation()
   const currentPath = location.pathname
+
+  useEffect(() => {
+    if (currentPath === '/admin/orders' && unseenOrdersCount > 0) {
+      onClearUnseenOrders?.()
+    }
+  }, [currentPath, unseenOrdersCount, onClearUnseenOrders])
 
   const accessibleNavItems = useMemo(() => {
     return ALL_NAV_ITEMS
@@ -164,7 +172,7 @@ export default function AdminLayout({
   }, [])
 
   const now = currentTime
-  const currentDate = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()} ${now.toLocaleDateString('ar-PS', { weekday: 'long' })} ${now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false })}`
+  const currentDate = formatStoreDateTime(now)
 
   function isActive(to: string) {
     return to === '/admin' ? currentPath === '/admin' : currentPath.startsWith(to)

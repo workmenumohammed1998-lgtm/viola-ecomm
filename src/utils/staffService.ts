@@ -16,6 +16,8 @@ async function resolveAdminAccessToken(): Promise<string> {
 
 const STAFF_STORAGE_KEY = 'mz_staff_members_v1'
 const LOGS_STORAGE_KEY = 'mz_audit_logs_v1'
+const INTERNAL_AUTH_DOMAIN = 'auth.viola.local'
+const internalAuthEmail = (username: string) => `${username.trim().toLowerCase()}@${INTERNAL_AUTH_DOMAIN}`
 
 /** Default master super admin entry */
 export const DEFAULT_SUPER_ADMIN: StaffMember = {
@@ -160,7 +162,6 @@ export async function fetchStaffMembers(): Promise<{ staff: StaffMember[]; isFro
         username: r.username || (r.email ? String(r.email).split('@')[0] : ''),
         email: r.email || '',
         phone: r.phone || '',
-        password: r.password_hash || r.password,
         role: r.role || 'custom',
         roleTitle: r.role_title || 'موظف',
         permissions: Array.isArray(r.permissions) ? r.permissions : [],
@@ -190,7 +191,8 @@ export async function fetchStaffMembers(): Promise<{ staff: StaffMember[]; isFro
 /** Create a staff member through the secure Auth function when available. */
 export async function createStaffMember(newStaff: Omit<StaffMember, 'id' | 'createdAt'>): Promise<StaffMember> {
   const cleanUsername = newStaff.username.trim().toLowerCase()
-  const cleanEmail = newStaff.email?.trim().toLowerCase() || ''
+  // The email is an internal Auth identity only; the user never enters it.
+  const cleanEmail = internalAuthEmail(cleanUsername)
 
   const staff: StaffMember = {
     ...newStaff,
@@ -209,17 +211,24 @@ export async function createStaffMember(newStaff: Omit<StaffMember, 'id' | 'crea
   if (accessToken && import.meta.env.VITE_DATA_MODE === 'supabase') {
     try {
       const created = await supabaseFunction<any>('admin-staff', { action: 'create', staff: { ...newStaff, email: cleanEmail, username: cleanUsername } })
+      const { password: _password, ...safeStaff } = staff
       return {
-        ...staff,
+        ...safeStaff,
         id: String(created.staff?.id || staff.id),
         authUserId: created.staff?.auth_user_id || created.staff?.authUserId,
       }
     } catch (edgeErr) {
-      console.warn('Edge function admin-staff create fallback to REST:', edgeErr)
+      console.error('Secure Auth staff creation failed:', edgeErr)
+      const details = edgeErr instanceof Error ? edgeErr.message : String(edgeErr)
+      throw new Error(`تعذر إنشاء الحساب الآمن: ${details}`)
     }
   }
 
-  // Save directly to public.staff table
+  if (import.meta.env.VITE_DATA_MODE === 'supabase') {
+    throw new Error('انتهت جلسة المدير. أعد تسجيل الدخول ثم حاول مرة أخرى.')
+  }
+
+  // Mock/offline mode only. Production staff accounts are managed by Auth.
   try {
     await supabaseRequest('staff', {
       method: 'POST',
@@ -229,7 +238,6 @@ export async function createStaffMember(newStaff: Omit<StaffMember, 'id' | 'crea
         username: cleanUsername,
         email: cleanEmail || null,
         phone: staff.phone || null,
-        password_hash: staff.password || '',
         role: staff.role,
         role_title: staff.roleTitle,
         permissions: staff.permissions,
@@ -287,8 +295,14 @@ export async function updateStaffMember(id: string, updates: Partial<StaffMember
       await supabaseFunction('admin-staff', { action: 'update', staffId: id, updates })
       updatedViaEdge = true
     } catch (edgeErr) {
-      console.warn('Edge function admin-staff update fallback to REST:', edgeErr)
+      console.error('Secure Auth staff update failed:', edgeErr)
+      const details = edgeErr instanceof Error ? edgeErr.message : String(edgeErr)
+      throw new Error(`تعذر تعديل الحساب الآمن: ${details}`)
     }
+  }
+
+  if (import.meta.env.VITE_DATA_MODE === 'supabase') {
+    throw new Error('انتهت جلسة المدير. أعد تسجيل الدخول ثم حاول مرة أخرى.')
   }
 
   if (!updatedViaEdge) {
@@ -302,7 +316,6 @@ export async function updateStaffMember(id: string, updates: Partial<StaffMember
             ...(updates.username ? { username: updates.username.trim().toLowerCase() } : {}),
             ...(updates.email !== undefined ? { email: updates.email.trim().toLowerCase() || null } : {}),
             ...(updates.phone !== undefined ? { phone: updates.phone } : {}),
-            ...(updates.password ? { password_hash: updates.password } : {}),
             ...(updates.role ? { role: updates.role } : {}),
             ...(updates.roleTitle ? { role_title: updates.roleTitle } : {}),
             ...(updates.permissions ? { permissions: updates.permissions } : {}),
@@ -358,6 +371,9 @@ export async function deleteStaffMember(id: string, staffName: string): Promise<
       console.warn('Edge function admin-staff delete fallback to REST:', edgeErr)
     }
   }
+  if (import.meta.env.VITE_DATA_MODE === 'supabase' && !deletedViaEdge) {
+    throw new Error('انتهت جلسة المدير. أعد تسجيل الدخول ثم حاول مرة أخرى.')
+  }
   if (!deletedViaEdge) {
     await supabaseRequest('staff', { method: 'DELETE' }, `?id=eq.${encodeURIComponent(id)}`)
   }
@@ -380,8 +396,8 @@ export async function deleteStaffMember(id: string, staffName: string): Promise<
 }
 
 /**
- * Authenticate Super Admin or Staff Member using username (or email) + password
- * directly against public.staff via verify_staff_credentials RPC.
+ * Authenticate staff through Supabase Auth. The staff table stores profile
+ * and permissions only; it is not an authentication/password store.
  */
 export async function authenticateStaffOrAdmin(identifier: string, password: string): Promise<AdminUser> {
   const cleanId = identifier.trim().toLowerCase()
@@ -391,26 +407,32 @@ export async function authenticateStaffOrAdmin(identifier: string, password: str
 
   let verifiedMember: StaffMember | null = null
 
-  // 1. Supabase Auth is the primary path. The RPC remains only as a migration fallback.
+  // Supabase Auth is the only production authentication path.
   if (import.meta.env.VITE_DATA_MODE === 'supabase') {
     try {
-      let authEmail = cleanId
-      if (!cleanId.includes('@')) {
-        const byUsername = await supabaseFetch<any>('staff', `?username=eq.${encodeURIComponent(cleanId)}&limit=1`)
-        authEmail = String(byUsername[0]?.email || '')
+      let auth
+      try {
+        auth = await supabaseSignIn(internalAuthEmail(cleanId), password)
+      } catch (firstError) {
+        // Keep existing real-email Auth accounts working while the UI remains
+        // username-only. Prefer the protected RPC, then support the existing
+        // development schema where staff reads are still public.
+        let resolvedEmail = ''
+        try {
+          resolvedEmail = await supabaseRpc<string>('resolve_staff_auth_email', { p_username: cleanId })
+        } catch {
+          const rows = await supabaseFetch<any>('staff', `?select=email,username,status&username=eq.${encodeURIComponent(cleanId)}&limit=1`)
+          resolvedEmail = String(rows[0]?.email || '')
+        }
+        if (!resolvedEmail) throw firstError
+        auth = await supabaseSignIn(resolvedEmail, password)
       }
-      if (!authEmail.includes('@')) throw new Error('لا يوجد بريد إلكتروني مرتبط بهذا المستخدم.')
-      const auth = await supabaseSignIn(authEmail, password)
       let rows = await supabaseFetch<any>('staff', `?auth_user_id=eq.${encodeURIComponent(auth.id)}&limit=1`)
       if (!rows.length) rows = await supabaseFetch<any>('staff', `?email=eq.${encodeURIComponent(auth.email.toLowerCase())}&limit=1`)
       const s = rows[0]
-      if (!s) throw new Error('حساب Auth موجود لكن لا يوجد له ملف موظف مرتبط.')
+      if (!s) throw new Error('حساب Auth موجود لكنه غير مربوط بسجل موظف.')
       if (s.status === 'inactive') throw new Error('تم تعطيل هذا الحساب مؤقتاً من قبل إدارة المتجر.')
-      if (s.auth_user_id !== auth.id) {
-        try {
-          await supabaseRequest('staff', { method: 'PATCH', body: JSON.stringify({ auth_user_id: auth.id }) }, `?id=eq.${encodeURIComponent(String(s.id))}`)
-        } catch {}
-      }
+      if (s.auth_user_id !== auth.id) throw new Error('سجل الموظف غير مربوط بمعرف Auth الصحيح.')
       verifiedMember = {
         id: String(s.id), authUserId: auth.id, name: s.name, username: s.username || cleanId,
         email: s.email || auth.email, role: s.role, roleTitle: s.role_title || 'موظف',
@@ -418,19 +440,7 @@ export async function authenticateStaffOrAdmin(identifier: string, password: str
         createdAt: s.created_at || new Date().toISOString(),
       }
     } catch (authError) {
-      // Existing legacy rows can still sign in until they are migrated to Auth.
-      const verifyRes = await supabaseRpc<any>('verify_staff_credentials', { p_identifier: cleanId, p_password: password })
-      if (verifyRes && verifyRes.success && verifyRes.staff) {
-        const s = verifyRes.staff
-        verifiedMember = {
-          id: String(s.id), name: s.name, username: s.username || cleanId, email: s.email || '',
-          role: s.role, roleTitle: s.roleTitle || s.role_title || 'موظف',
-          permissions: Array.isArray(s.permissions) ? s.permissions : [],
-          status: s.status === 'inactive' ? 'inactive' : 'active', createdAt: s.created_at || new Date().toISOString(),
-        }
-      } else {
-        throw new Error(verifyRes?.error || (authError instanceof Error ? authError.message : 'اسم المستخدم أو كلمة المرور غير صحيحة.'))
-      }
+      throw new Error(authError instanceof Error ? authError.message : 'فشل تسجيل الدخول عبر Supabase Auth.')
     }
   } else {
     // 2. Local / Mock fallback mode
@@ -458,9 +468,9 @@ export async function authenticateStaffOrAdmin(identifier: string, password: str
   const authUser: AdminUser = {
     email: verifiedMember.email || `${verifiedMember.username}@staff.local`,
     username: verifiedMember.username,
-    idToken: verifiedMember.authUserId
-      ? (() => { try { return sessionStorage.getItem('supabase-access-token') || localStorage.getItem('supabase-access-token') || '' } catch { return '' } })()
-      : `staff-session-${verifiedMember.id}-${Date.now()}`,
+    // Kept under the legacy field name for UI compatibility; it is the Auth
+    // user UUID, never an access token. Access tokens stay in the Auth session.
+    idToken: verifiedMember.authUserId || `staff-session-${verifiedMember.id}-${Date.now()}`,
     authUserId: verifiedMember.authUserId,
     name: verifiedMember.name,
     role: verifiedMember.role,

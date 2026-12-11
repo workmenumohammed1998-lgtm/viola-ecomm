@@ -88,14 +88,6 @@ export default function AdminAnalytics({ notify }: Props) {
     }
   }, [refreshTrigger])
 
-  // Periodic polling every 30 seconds for live visits
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setRefreshTrigger(prev => prev + 1)
-    }, 30000)
-    return () => clearInterval(timer)
-  }, [])
-
   function handleRefresh() {
     setRefreshTrigger(prev => prev + 1)
     notify('جارٍ تحديث قراءات قاعدة البيانات...', 'info')

@@ -64,13 +64,13 @@ export function useFavorites(products: Product[] = []) {
   }, [commitIds])
 
   const syncWithProducts = useCallback(
-    (catalogProducts: Product[]) => {
+    (catalogProducts: Product[], isCompleteCatalog = true) => {
       if (catalogProducts.length === 0) return
       const validIds = new Set(
         catalogProducts.filter(p => p.isPublished).map(p => p.id),
       )
       setFavoriteIds(prev => {
-        const next = prev.filter(id => validIds.has(id))
+        const next = isCompleteCatalog ? prev.filter(id => validIds.has(id)) : prev.filter(id => validIds.has(id) || !catalogProducts.some(product => product.id === id))
         if (next.length === prev.length) return prev
         writePersistedFavorites(next)
         return next

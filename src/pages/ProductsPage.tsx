@@ -13,6 +13,9 @@ interface Props {
   isLoading?: boolean
   loadError?: boolean
   onRetry?: () => void
+  onLoadMoreProducts?: () => void
+  hasMoreProducts?: boolean
+  isLoadingMoreProducts?: boolean
 }
 
 export default function ProductsPage({
@@ -25,6 +28,9 @@ export default function ProductsPage({
   isLoading = false,
   loadError = false,
   onRetry,
+  onLoadMoreProducts,
+  hasMoreProducts,
+  isLoadingMoreProducts,
 }: Props) {
   const [params] = useSearchParams()
   const cat = params.get('category') ?? ''
@@ -81,6 +87,9 @@ export default function ProductsPage({
         isLoading={isLoading}
         loadError={loadError}
         onRetry={onRetry}
+        onLoadMoreProducts={onLoadMoreProducts}
+        hasMoreProducts={hasMoreProducts}
+        isLoadingMoreProducts={isLoadingMoreProducts}
         heading="تشكيلة الهدايا والبوكسات"
         subheading="اختر هديتك المفضلة"
       />

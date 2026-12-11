@@ -36,6 +36,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import type { Product, Category, ProductVariant, InventoryBatch, InventoryTransaction, AdminUser, Order } from '../../types'
+import { formatStoreDateTime } from '../../utils/dateTime'
 import Modal from '../ui/Modal'
 import SelectMenu from '../ui/SelectMenu'
 import ConfirmDialog from '../ui/ConfirmDialog'
@@ -238,7 +239,7 @@ export default function AdminInventory({
 
     for (const order of orders) {
       if (order.status === 'ملغي') continue
-      for (const item of order.items) {
+      for (const item of (Array.isArray(order.items) ? order.items : [])) {
         const q = item.quantity || 1
         const price = item.price || 0
         const itemRev = price * q
@@ -280,7 +281,7 @@ export default function AdminInventory({
     const derived: InventoryTransaction[] = []
     for (const order of orders) {
       if (order.status === 'ملغي') continue
-      for (const item of order.items) {
+      for (const item of (Array.isArray(order.items) ? order.items : [])) {
         const signature = `${order.id}|${item.productName}|${item.variantTitle || ''}`
         if (existingSales.has(signature)) continue
         derived.push({
@@ -678,7 +679,7 @@ export default function AdminInventory({
 
     filteredProducts.forEach(p => {
       const latestBatch = latestBatchByProduct.get(p.id)
-      const batchDate = latestBatch ? new Date(latestBatch.receivedAt).toLocaleDateString('ar-EG') : 'لا توجد دفعات'
+      const batchDate = latestBatch ? formatStoreDateTime(latestBatch.receivedAt) : 'لا توجد دفعات'
       const batchNum = latestBatch?.batchNumber || '—'
 
       if (p.hasVariants && p.variants && p.variants.length > 0) {
@@ -1197,7 +1198,7 @@ export default function AdminInventory({
                             <div className="space-y-0.5">
                               <div className="flex items-center gap-1 text-[11px] font-bold text-[#4F1B30]">
                                 <Clock className="w-3.5 h-3.5 text-[#B2456E]" />
-                                <span>{new Date(latestBatch.receivedAt).toLocaleDateString('ar-EG', { year: 'numeric', month: 'short', day: 'numeric' })}</span>
+                                <span>{formatStoreDateTime(latestBatch.receivedAt)}</span>
                               </div>
                               <span className="text-[10px] text-[#855A6B] font-mono block">
                                 الدفعة: #{latestBatch.batchNumber}
@@ -1831,7 +1832,7 @@ export default function AdminInventory({
                         {b.supplierName || '—'}
                       </td>
                       <td className="py-3.5 px-4 text-[#855A6B] whitespace-nowrap">
-                        {new Date(b.receivedAt).toLocaleDateString('ar-EG', { year: 'numeric', month: 'short', day: 'numeric' })}
+                                  {formatStoreDateTime(b.receivedAt)}
                       </td>
                       <td className="py-3.5 px-4 text-[#855A6B] max-w-44 truncate">
                         {b.notes || '—'}
@@ -1905,7 +1906,7 @@ export default function AdminInventory({
                       return (
                     <tr key={t.id} className="hover:bg-[#FBF5F6]/60 transition-colors">
                       <td className="py-3.5 px-4 text-[#855A6B] whitespace-nowrap">
-                        {new Date(t.createdAt).toLocaleString('ar-EG', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                                                {formatStoreDateTime(t.createdAt)}
                       </td>
                       <td className="py-3.5 px-4 font-bold text-[#4F1B30]">
                         <span>{liveProd?.name || t.productName}</span>

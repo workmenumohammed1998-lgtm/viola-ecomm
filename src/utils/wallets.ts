@@ -1,6 +1,7 @@
 import * as XLSX from 'xlsx'
 import type { Invoice, Order, PaymentMethod, SiteSettings } from '../types'
 import { calculateInvoiceTotals } from './manualInvoice'
+import { isOrderPaid } from './commerce'
 
 export interface ResolvedWallet {
   id: string
@@ -39,7 +40,33 @@ export function getAllFinancialInvoices(invoices: Invoice[] = [], orders: Order[
 
   for (const order of orders) {
     if (order.status === 'ملغي') continue
+    // Wallet totals represent collected money, not unpaid orders.
+    if (!isOrderPaid(order)) continue
     if (existingOrderIds.has(order.id)) continue
+
+    const orderItems = Array.isArray(order.items)
+      ? order.items.map((it, idx) => ({
+          id: `${order.id}-${idx}`,
+          productId: it.productId,
+          name: it.productName,
+          price: Number(it.price) || 0,
+          quantity: Number(it.quantity) || 1,
+          discount: 0,
+        }))
+      : []
+
+    // Older orders may have no JSON items even though their total is valid.
+    // Keep them visible in wallet totals instead of silently turning them into 0.
+    if (orderItems.length === 0 && Number(order.total) > 0) {
+      orderItems.push({
+        id: `${order.id}-total`,
+        productId: order.id,
+        name: 'إجمالي الطلب المحصل',
+        price: Number(order.total),
+        quantity: 1,
+        discount: 0,
+      })
+    }
 
     const orderInvoice: Invoice = {
       id: `order-${order.id}`,
@@ -49,14 +76,7 @@ export function getAllFinancialInvoices(invoices: Invoice[] = [], orders: Order[
       customerName: order.customer,
       customerPhone: order.phone || '',
       deliveryAddress: [order.governorate, order.city, order.address].filter(Boolean).join('، '),
-      items: [...(order.items || []).map((it, idx) => ({
-        id: `${order.id}-${idx}`,
-        productId: it.productId,
-        name: it.productName,
-        price: it.price,
-        quantity: it.quantity || 1,
-        discount: 0,
-      })), ...(order.shippingFeeIncluded !== false && (order.shippingFee || 0) > 0 ? [{ id: `${order.id}-shipping`, name: 'رسوم التوصيل', price: Number(order.shippingFee), quantity: 1, discount: 0 }] : [])],
+      items: [...orderItems, ...(order.shippingFeeIncluded !== false && (order.shippingFee || 0) > 0 ? [{ id: `${order.id}-shipping`, name: 'رسوم التوصيل', price: Number(order.shippingFee), quantity: 1, discount: 0 }] : [])],
       extraDiscount: order.discountAmount || 0,
       notes: [
         `طلب متجر #${order.id.slice(0, 8)}`,
@@ -86,13 +106,17 @@ export function resolveInvoiceWallet(
   const configuredMethods = settings?.paymentMethods || []
   if (configuredMethods.length === 0) return null
 
+  const normalizeMethodKey = (value?: string) => String(value || '').toLowerCase().replace(/[^a-z0-9]+/g, '')
   const methodId = invoice.paymentMethod?.toLowerCase().trim()
   const matchingOrder = invoice.orderId ? orders.find(o => o.id === invoice.orderId) : null
   const effectiveId = methodId || matchingOrder?.paymentMethod?.toLowerCase().trim() || matchingOrder?.requestedPaymentMethod?.toLowerCase().trim()
+  const effectiveLabel = invoice.paymentMethodLabel || matchingOrder?.paymentMethodLabel || ''
 
   if (effectiveId) {
     // 1. Exact ID match
-    const directMatch = configuredMethods.find(m => m.id.toLowerCase() === effectiveId)
+    const directMatch = configuredMethods.find(m =>
+      m.id.toLowerCase() === effectiveId || normalizeMethodKey(m.id) === normalizeMethodKey(effectiveId),
+    )
     if (directMatch) {
       return {
         id: directMatch.id,
@@ -104,6 +128,24 @@ export function resolveInvoiceWallet(
         branch: directMatch.branch,
         instructions: directMatch.instructions,
         enabled: directMatch.enabled !== false,
+      }
+    }
+
+    const labelMatch = configuredMethods.find(m =>
+      normalizeMethodKey(m.label) === normalizeMethodKey(effectiveLabel) ||
+      (effectiveLabel && (normalizeMethodKey(m.label).includes(normalizeMethodKey(effectiveLabel)) || normalizeMethodKey(effectiveLabel).includes(normalizeMethodKey(m.label)))),
+    )
+    if (labelMatch) {
+      return {
+        id: labelMatch.id,
+        label: labelMatch.label,
+        type: labelMatch.type || (labelMatch.id.includes('bank') ? 'bank' : 'wallet'),
+        accountNumber: labelMatch.accountNumber,
+        accountName: labelMatch.accountName,
+        iban: labelMatch.iban,
+        branch: labelMatch.branch,
+        instructions: labelMatch.instructions,
+        enabled: labelMatch.enabled !== false,
       }
     }
 

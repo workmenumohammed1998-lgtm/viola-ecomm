@@ -184,7 +184,7 @@ export default function AdminLogin({ onSuccess }: Props) {
             <div>
               <label className="block text-xs font-bold text-[#4F1B30] mb-1.5">
                 اسم المستخدم
-                <span className="block text-[10px] font-medium text-[#855A6B] mt-0.5">لا حاجة لكتابة البريد أو @gmail.com</span>
+                <span className="block text-[10px] font-medium text-[#855A6B] mt-0.5">اكتب اسم المستخدم فقط</span>
               </label>
               <div className="flex items-center gap-3 bg-white border border-[#E8C5CC] rounded-2xl px-4 py-3.5 focus-within:border-[#B2456E] focus-within:ring-3 focus-within:ring-[#B2456E]/12 transition-all shadow-sm">
                 <User className="w-4 h-4 text-[#B2456E] shrink-0" />
@@ -363,7 +363,6 @@ export default function AdminLogin({ onSuccess }: Props) {
               <div>
                 <label className="block text-xs font-bold text-[#4F1B30] mb-1.5">
                   اسم المستخدم
-                  <span className="block text-[10px] font-medium text-[#855A6B] mt-0.5">يمكن الدخول باسم المستخدم فقط، دون كتابة البريد الكامل</span>
                 </label>
                 <div className="flex items-center gap-3 bg-[#FBF5F6] border border-[#E8C5CC] rounded-2xl px-4 py-3.5 focus-within:border-[#B2456E] focus-within:bg-white focus-within:ring-4 focus-within:ring-[#B2456E]/10 transition-all">
                   <User className="w-4 h-4 text-[#B2456E] shrink-0" />
@@ -373,7 +372,7 @@ export default function AdminLogin({ onSuccess }: Props) {
                     autoComplete="username"
                     value={username}
                     onChange={e => setUsername(e.target.value)}
-                    placeholder="مثال: admin أو mohammed"
+                    placeholder="admin"
                     dir="ltr"
                     className="border-0 outline-none text-sm text-[#4F1B30] bg-transparent flex-1 text-left placeholder-[#855A6B]"
                   />

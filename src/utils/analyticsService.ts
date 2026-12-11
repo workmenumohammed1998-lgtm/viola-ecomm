@@ -4,7 +4,7 @@
  * No mock data, no fake seeds.
  */
 
-import { logStoreVisit, fetchStoreVisits } from '../dataService'
+import { logStoreVisits, fetchStoreVisits } from '../dataService'
 
 export interface VisitEvent {
   id: string
@@ -21,6 +21,31 @@ export type AnalyticsTimeRange = 'today' | '7d' | '30d' | 'month' | 'all'
 
 const REAL_VISITS_CACHE_KEY = 'mz_real_store_visits_v1'
 const SESSION_VISITED_PAGES_KEY = 'mz_visited_session_pages'
+const VISIT_BATCH_SIZE = 5
+const VISIT_BATCH_DELAY_MS = 60_000
+let pendingVisitPayloads: Array<{ path: string; device: string; os: string; browser: string; source: string; city: string }> = []
+let pendingVisitTimer: number | null = null
+
+function flushPendingVisits() {
+  if (pendingVisitTimer !== null) {
+    window.clearTimeout(pendingVisitTimer)
+    pendingVisitTimer = null
+  }
+  const batch = pendingVisitPayloads
+  pendingVisitPayloads = []
+  if (batch.length > 0) void logStoreVisits(batch)
+}
+
+function queueVisit(payload: { path: string; device: string; os: string; browser: string; source: string; city: string }) {
+  pendingVisitPayloads.push(payload)
+  if (pendingVisitPayloads.length >= VISIT_BATCH_SIZE) {
+    flushPendingVisits()
+    return
+  }
+  if (pendingVisitTimer === null) {
+    pendingVisitTimer = window.setTimeout(flushPendingVisits, VISIT_BATCH_DELAY_MS)
+  }
+}
 
 /** Detect device type based on user agent and screen width */
 export function detectDevice(): 'mobile' | 'desktop' | 'tablet' {
@@ -109,8 +134,8 @@ export function recordPageVisit(path: string) {
       city: 'فلسطين',
     }
 
-    // 1. Asynchronously send to Supabase database (fire-and-forget)
-    void logStoreVisit(eventPayload)
+    // 1. Queue analytics and send in small batches to reduce database writes.
+    queueVisit(eventPayload)
 
     // 2. Also keep in client-side real storage
     const raw = localStorage.getItem(REAL_VISITS_CACHE_KEY)

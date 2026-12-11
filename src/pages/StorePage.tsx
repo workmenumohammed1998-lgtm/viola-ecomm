@@ -23,6 +23,9 @@ interface Props {
   isLoading?: boolean
   loadError?: boolean
   onRetry?: () => void
+  onLoadMoreProducts?: () => void
+  hasMoreProducts?: boolean
+  isLoadingMoreProducts?: boolean
 }
 
 export default function StorePage({
@@ -38,6 +41,9 @@ export default function StorePage({
   isLoading = false,
   loadError = false,
   onRetry,
+  onLoadMoreProducts,
+  hasMoreProducts,
+  isLoadingMoreProducts,
 }: Props) {
   const [params] = useSearchParams()
   const query = params.get('q') ?? ''
@@ -69,6 +75,9 @@ export default function StorePage({
         isLoading={isLoading}
         loadError={loadError}
         onRetry={onRetry}
+        onLoadMoreProducts={onLoadMoreProducts}
+        hasMoreProducts={hasMoreProducts}
+        isLoadingMoreProducts={isLoadingMoreProducts}
         heading="الأكثر مبيعاً ومختارات فيولا"
         subheading="تشكيلة مختارة من منتجات العناية بالبشرة والشعر والجسم والعطور"
         featured={true}

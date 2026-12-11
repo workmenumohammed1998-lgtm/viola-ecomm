@@ -1,5 +1,6 @@
 import type { Invoice, InvoiceItem, InvoiceType, SiteSettings } from '../types'
 import { normalizeWhatsAppNumber, whatsappLink } from './whatsapp'
+import { formatStoreDateTime } from './dateTime'
 
 export function invoiceTypeLabel(type: InvoiceType) {
   return type === 'sale' ? 'فاتورة بيع' : 'فاتورة شراء'
@@ -53,15 +54,7 @@ export function nextInvoiceNumber(invoices: Invoice[], type: InvoiceType, date =
 }
 
 export function invoiceDateLabel(value?: string) {
-  const date = value ? new Date(value) : new Date()
-  if (Number.isNaN(date.getTime())) return value || '—'
-  return date.toLocaleString('ar-EG', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  })
+  return formatStoreDateTime(value || new Date(), value || '—')
 }
 
 function escapeHtml(value: unknown) {

@@ -166,15 +166,78 @@ export async function supabaseFetch<T>(table: string, query = ''): Promise<T[]> 
   return response.json() as Promise<T[]>
 }
 
+export async function supabaseGetCurrentUser(): Promise<{ id: string; email?: string } | null> {
+  const response = await authorizedFetch(`${url}/auth/v1/user`)
+  if (response.status === 401 || response.status === 403) return null
+  if (!response.ok) throw new Error(`Supabase auth user failed (${response.status})`)
+  const user = await response.json() as { id?: string; email?: string }
+  return user.id ? { id: user.id, email: user.email } : null
+}
+
+export async function supabaseSignOut(): Promise<void> {
+  try {
+    const response = await authorizedFetch(`${url}/auth/v1/logout`, { method: 'POST' })
+    if (!response.ok && response.status !== 401 && response.status !== 403) {
+      throw new Error(`Supabase sign out failed (${response.status})`)
+    }
+  } finally {
+    clearSupabaseSession()
+  }
+}
+
+async function optimizeStorageImage(file: File): Promise<File> {
+  if (!file.type.startsWith('image/') || file.type === 'image/svg+xml' || file.size < 180 * 1024) return file
+
+  try {
+    const bitmap = await createImageBitmap(file)
+    const maxDimension = 1600
+    const scale = Math.min(1, maxDimension / Math.max(bitmap.width, bitmap.height))
+    const width = Math.max(1, Math.round(bitmap.width * scale))
+    const height = Math.max(1, Math.round(bitmap.height * scale))
+    const canvas = document.createElement('canvas')
+    canvas.width = width
+    canvas.height = height
+    const context = canvas.getContext('2d')
+    if (!context) return file
+    context.drawImage(bitmap, 0, 0, width, height)
+    bitmap.close()
+
+    const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/webp', 0.82))
+    if (!blob || blob.size >= file.size * 0.92) return file
+    return new File([blob], file.name.replace(/\.[^.]+$/, '') + '.webp', { type: 'image/webp', lastModified: file.lastModified })
+  } catch {
+    return file
+  }
+}
+
 export async function uploadToSupabaseStorage(file: File, bucket: string, folder: string): Promise<string> {
-  const safeName = `${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`
+  const optimizedFile = await optimizeStorageImage(file)
+  const safeName = `${Date.now()}-${optimizedFile.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`
   const path = `${folder}/${safeName}`
+  // Admin image buckets require the authenticated user's JWT. For public
+  // storefront uploads (payment receipts), getAccessToken() falls back to the
+  // anon key and keeps the insert-only public policy working.
+  const accessToken = getAccessToken()
   const response = await fetch(`${url}/storage/v1/object/${bucket}/${path}`, {
     method: 'POST',
-    headers: { apikey: anonKey, Authorization: `Bearer ${anonKey}`, 'Content-Type': file.type || 'application/octet-stream', 'x-upsert': 'true' },
-    body: file,
+    headers: {
+      apikey: anonKey,
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': optimizedFile.type || 'application/octet-stream',
+      'Cache-Control': 'public, max-age=31536000, immutable',
+      'x-upsert': 'true',
+    },
+    body: optimizedFile,
   })
-  if (!response.ok) throw new Error(`Supabase Storage upload failed (${response.status})`)
+  if (!response.ok) {
+    const raw = await response.text()
+    let message = raw
+    try {
+      const payload = JSON.parse(raw) as { message?: string; error?: string; statusCode?: string }
+      message = payload.message || payload.error || raw
+    } catch {}
+    throw new Error(`Supabase Storage upload failed (${response.status}): ${message || 'Unknown storage error'}`)
+  }
   return `${url}/storage/v1/object/public/${bucket}/${path}`
 }
 

@@ -38,6 +38,9 @@ interface Props {
   isLoading?: boolean
   loadError?: boolean
   onRetry?: () => void
+  onLoadMoreProducts?: () => void
+  hasMoreProducts?: boolean
+  isLoadingMoreProducts?: boolean
 }
 
 type PriceRangeKey = 'all' | 'under-80' | '80-150' | 'over-150'
@@ -86,6 +89,9 @@ export default function ProductGrid({
   isLoading = false,
   loadError = false,
   onRetry,
+  onLoadMoreProducts,
+  hasMoreProducts = false,
+  isLoadingMoreProducts = false,
 }: Props) {
   const [query, setQuery] = useState(initialQuery)
   const deferredQuery = useDeferredValue(query)
@@ -100,6 +106,7 @@ export default function ProductGrid({
   const [page, setPage] = useState(1)
   const [quickView, setQuickView] = useState<Product | null>(null)
   const sectionRef = useRef<HTMLElement>(null)
+  const categoryRailRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     setSelectedCat(initialCategory)
@@ -223,6 +230,14 @@ export default function ProductGrid({
   const showLoadingSkeleton = isLoading && products.length === 0
   const showLoadError = !showLoadingSkeleton && loadError && products.length === 0
 
+  function centerCategoryTab(tab: HTMLButtonElement) {
+    const rail = categoryRailRef.current
+    if (!rail) return
+
+    const target = tab.offsetLeft - (rail.clientWidth - tab.offsetWidth) / 2
+    rail.scrollTo({ left: Math.max(0, target), behavior: 'smooth' })
+  }
+
   return (
     <section ref={sectionRef} className="relative py-6 md:py-14 lg:py-16" id="products">
       <div className="container relative">
@@ -251,15 +266,19 @@ export default function ProductGrid({
         </div>
 
         {/* Circular Category Tabs (Circle + Name Underneath) */}
-        <div className="mb-4 md:mb-6">
-          <div className="flex items-start gap-3 sm:gap-4 overflow-x-auto no-scrollbar py-1.5 px-1 snap-x">
+        <div className="mb-4 md:mb-6 -mx-4 md:mx-0">
+          <div
+            ref={categoryRailRef}
+            aria-label="تصفية المنتجات حسب القسم"
+            className="flex items-start gap-3 sm:gap-4 overflow-x-auto overscroll-x-contain touch-pan-x no-scrollbar py-2 px-4 md:px-1 snap-x snap-mandatory scroll-px-4 md:scroll-px-1"
+          >
             {/* "All" Circular Tab */}
             <button
               type="button"
               onClick={(e) => {
                 setSelectedCat('')
                 setPage(1)
-                e.currentTarget.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' })
+                centerCategoryTab(e.currentTarget)
               }}
               className="snap-center shrink-0 flex flex-col items-center gap-1.5 cursor-pointer group active:scale-95 transition-transform"
             >
@@ -295,7 +314,7 @@ export default function ProductGrid({
                     onClick={(e) => {
                       setSelectedCat(cat.id)
                       setPage(1)
-                      e.currentTarget.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' })
+                      centerCategoryTab(e.currentTarget)
                     }}
                     className="snap-center shrink-0 flex flex-col items-center gap-1.5 cursor-pointer group active:scale-95 transition-transform"
                   >
@@ -709,6 +728,20 @@ export default function ProductGrid({
             >
               <span>التالي</span>
               <ChevronLeft className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+
+        {hasMoreProducts && onLoadMoreProducts && (
+          <div className="mt-5 flex justify-center">
+            <button
+              type="button"
+              onClick={onLoadMoreProducts}
+              disabled={isLoadingMoreProducts}
+              className="inline-flex items-center gap-2 rounded-full border border-[#EED5DF] bg-white px-5 py-2.5 text-xs font-bold text-[#B2456E] shadow-sm transition-colors hover:border-[#B2456E] hover:bg-[#F7E3EA] disabled:cursor-wait disabled:opacity-60"
+            >
+              {isLoadingMoreProducts && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
+              <span>{isLoadingMoreProducts ? 'جارٍ تحميل المزيد...' : 'تحميل المزيد من المنتجات'}</span>
             </button>
           </div>
         )}

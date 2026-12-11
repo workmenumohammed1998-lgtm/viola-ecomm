@@ -9,6 +9,7 @@ import {
   MessageCircle,
   LayoutDashboard,
   Truck,
+  ShoppingBag,
   Phone,
   Mail,
   MapPin,
@@ -1086,6 +1087,31 @@ export default function AdminSettings({
                 <p className="text-xs text-[#855A6B] m-0 mt-0.5">
                   حدّد شروط الشحن المجاني وقائمة المدن والمناطق وترتيبها في قائمة إتمام الطلب.
                 </p>
+              </div>
+            </div>
+
+            {/* In-store Pickup Service */}
+            <div className={`p-4 sm:p-5 rounded-2xl border-2 transition-all ${draft.pickupEnabled !== false ? 'bg-violet-500/10 border-violet-500/25' : 'bg-[#FBF5F6]/60 border-[#EED5DF]'}`}>
+              <div className="flex items-start justify-between gap-4">
+                <div className="flex items-start gap-3.5">
+                  <div className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${draft.pickupEnabled !== false ? 'bg-violet-600 text-white' : 'bg-[#F7E3EA] text-[#855A6B]'}`}>
+                    <ShoppingBag className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h4 className="text-sm font-bold text-[#4F1B30] m-0">الاستلام من المعرض</h4>
+                      <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${draft.pickupEnabled !== false ? 'bg-violet-50 text-violet-800 border border-violet-200' : 'bg-[#F7E3EA] text-[#855A6B]'}`}>
+                        {draft.pickupEnabled !== false ? 'مفعّل' : 'متوقف'}
+                      </span>
+                    </div>
+                    <p className="text-xs text-[#855A6B] m-0 mt-1 leading-relaxed">
+                      {draft.pickupEnabled !== false ? 'يظهر خيار الاستلام من المعرض للزبون في آخر خطوة من الطلب مع تحديد الموعد.' : 'يُخفى خيار الاستلام من المعرض من المتجر وتصبح الطلبات بالتوصيل فقط.'}
+                    </p>
+                  </div>
+                </div>
+                <button type="button" onClick={() => field('pickupEnabled', draft.pickupEnabled === false)} className={`relative inline-flex h-8 w-15 shrink-0 rounded-full border-2 border-transparent p-0.5 cursor-pointer ${draft.pickupEnabled !== false ? 'bg-violet-600' : 'bg-[#334155]'}`} role="switch" aria-checked={draft.pickupEnabled !== false} aria-label="تفعيل أو إيقاف الاستلام من المعرض">
+                  <span className={`inline-block h-6.5 w-6.5 rounded-full bg-white shadow-md ${draft.pickupEnabled !== false ? 'ms-auto' : 'me-auto'}`} />
+                </button>
               </div>
             </div>
 

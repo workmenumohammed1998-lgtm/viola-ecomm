@@ -192,17 +192,25 @@ export default function CheckoutModal({
     remaining: remainingForFreeShipping,
   } = getFreeShippingStatus(total, settings.freeShippingThreshold, settings.freeShippingEnabled !== false)
   const ordersEnabled = settings.ordersEnabled !== false
+  const pickupEnabled = settings.pickupEnabled !== false
   const deliveryCities = settings.deliveryCities.length > 0 ? settings.deliveryCities.map(item => item.name) : ['غزة']
   const enabledPaymentMethods = settings.paymentMethods.filter(method => method.enabled)
   const selectedPaymentMethod = enabledPaymentMethods.find(method => method.id === paymentMethodId)
   const configuredCityFee = getDeliveryCityFee(settings.deliveryCities, city, settings.deliveryFeeEnabled === true)
-  const deliveryFee = isFreeShipping || (isCashOnDelivery(selectedPaymentMethod) && settings.deliveryFeeOnCashOnDelivery === false)
+  const deliveryFee = fulfillmentMethod === 'pickup' || isFreeShipping || (isCashOnDelivery(selectedPaymentMethod) && settings.deliveryFeeOnCashOnDelivery === false)
     ? 0
     : configuredCityFee
   const payableTotal = Math.max(0, (typeof finalTotal === 'number' ? finalTotal : total - (discountAmount || 0)) + (settings.deliveryFeeAddToInvoice !== false ? deliveryFee : 0))
   const itemCount = items.reduce((sum, item) => sum + item.quantity, 0)
   const today = new Date()
   const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
+
+  useEffect(() => {
+    if (!pickupEnabled && fulfillmentMethod === 'pickup') {
+      setFulfillmentMethod('delivery')
+      setFormError('')
+    }
+  }, [pickupEnabled, fulfillmentMethod])
   const requiresReceipt = Boolean(
     selectedPaymentMethod &&
     selectedPaymentMethod.id !== 'cash_on_delivery'
@@ -485,16 +493,18 @@ export default function CheckoutModal({
                     type="button"
                     role="radio"
                     aria-checked={fulfillmentMethod === 'pickup'}
-                    disabled={!ordersEnabled}
-                    onClick={() => { setFulfillmentMethod('pickup'); setFormError('') }}
+                    disabled={!ordersEnabled || !pickupEnabled}
+                    onClick={() => { if (pickupEnabled) { setFulfillmentMethod('pickup'); setFormError('') } }}
                     className={`flex flex-col items-center gap-2 py-3.5 px-3 rounded-2xl border transition-all cursor-pointer ${
-                      fulfillmentMethod === 'pickup'
+                      !pickupEnabled
+                        ? 'border-[#EED5DF] bg-[#F5F5F5] text-[#9CA3AF] opacity-70 cursor-not-allowed'
+                        : fulfillmentMethod === 'pickup'
                         ? 'border-[#B2456E] bg-[#F7E3EA] shadow-xs ring-1 ring-[#B2456E]'
                         : 'border-[#EED5DF] bg-white hover:border-[#B2456E]/60'
                     } disabled:opacity-60`}
                   >
-                    <ShoppingBag className={`w-5 h-5 ${fulfillmentMethod === 'pickup' ? 'text-[#B2456E]' : 'text-[#855A6B]'}`} />
-                    <span className={`text-xs font-bold ${fulfillmentMethod === 'pickup' ? 'text-[#B2456E]' : 'text-[#4F1B30]'}`}>استلام من المعرض</span>
+                    <ShoppingBag className={`w-5 h-5 ${!pickupEnabled ? 'text-[#9CA3AF]' : fulfillmentMethod === 'pickup' ? 'text-[#B2456E]' : 'text-[#855A6B]'}`} />
+                    <span className={`text-xs font-bold ${!pickupEnabled ? 'text-[#6B7280]' : fulfillmentMethod === 'pickup' ? 'text-[#B2456E]' : 'text-[#4F1B30]'}`}>استلام من المعرض{!pickupEnabled ? ' (غير متاح)' : ''}</span>
                   </button>
                 </div>
 
@@ -934,6 +944,10 @@ export default function CheckoutModal({
 
                 {/* Submit Action + Back to Step 2 */}
                 <div className="pt-2 space-y-3">
+                  <div className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs leading-6 text-amber-900 flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-1" />
+                    <span><strong>تنبيه مهم:</strong> بعد الضغط على «تأكيد الطلب» لا يمكن إلغاء الطلب أو تعديله نهائياً. يرجى مراجعة البيانات والمنتجات قبل التأكيد.</span>
+                  </div>
                   <div className="flex items-center gap-3">
                     <button
                       type="button"

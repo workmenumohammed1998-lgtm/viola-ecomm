@@ -10,6 +10,8 @@ import { MOCK_PRODUCTS, MOCK_CATEGORIES } from './data'
 
 import {
   subscribeToProducts,
+  fetchProductsPage,
+  PRODUCT_PAGE_SIZE,
   subscribeToCategories,
   subscribeToOrders,
   subscribeToSubscribers,
@@ -85,6 +87,7 @@ import ProductsPage from './pages/ProductsPage'
 import CategoriesPage from './pages/CategoriesPage'
 import TrackOrderPage from './pages/TrackOrderPage'
 import { saveRecentOrder } from './utils/recentOrders'
+import { formatStoreDateTime } from './utils/dateTime'
 
 import AdminLayout from './components/admin/AdminLayout'
 import { recordPageVisit } from './utils/analyticsService'
@@ -324,6 +327,8 @@ export default function App() {
   const [authReady, setAuthReady] = useState(false)
 
   const [products, setProducts] = useState<Product[]>(() => loadOfflineCache<Product[]>('products', []))
+  const [hasMoreProducts, setHasMoreProducts] = useState(false)
+  const [isLoadingMoreProducts, setIsLoadingMoreProducts] = useState(false)
   const [categories, setCategories] = useState<Category[]>(() => loadOfflineCache<Category[]>('categories', []))
   const [orders, setOrders] = useState<Order[]>(() => loadOfflineCache<Order[]>('orders', []))
   const [ordersLoaded, setOrdersLoaded] = useState(false)
@@ -346,6 +351,7 @@ export default function App() {
   const settingsSyncedFromDbRef = useRef(false)
   const hasCachedSettingsRef = useRef(loadOfflineCache<SiteSettings | null>('settings', null) !== null)
   const productOrderRef = useRef<string[]>(loadOfflineCache<SiteSettings>('settings', DEFAULT_SITE_SETTINGS).productOrder ?? [])
+  const productPageOffsetRef = useRef(0)
   const [checkoutOpen, setCheckoutOpen] = useState(false)
   const [orderConfirmation, setOrderConfirmation] = useState<{ orderId: string; order?: Order | null; hasReceipt?: boolean } | null>(null)
 
@@ -369,6 +375,36 @@ export default function App() {
       setInitialLoadError(false)
     }
     window.dispatchEvent(new Event('focus'))
+  }
+
+  async function handleLoadMoreProducts() {
+    if (isLoadingMoreProducts || !hasMoreProducts) return
+    setIsLoadingMoreProducts(true)
+    try {
+      const nextPage = await fetchProductsPage(productPageOffsetRef.current, PRODUCT_PAGE_SIZE)
+      setProducts(previous => {
+        const known = new Set(previous.map(product => product.id))
+        return [...previous, ...nextPage.filter(product => !known.has(product.id))]
+      })
+      productPageOffsetRef.current += nextPage.length
+      setHasMoreProducts(nextPage.length === PRODUCT_PAGE_SIZE)
+    } catch (error) {
+      console.warn('Could not load more products:', error)
+    } finally {
+      setIsLoadingMoreProducts(false)
+    }
+  }
+
+  function refreshProductsNow() {
+    void fetchProductsPage(0)
+      .then(items => {
+        productPageOffsetRef.current = items.length
+        setHasMoreProducts(items.length === PRODUCT_PAGE_SIZE)
+        cart.syncWithProducts(items, false)
+        favorites.syncWithProducts(items, false)
+        setProducts(applySavedProductOrder(items, productOrderRef.current))
+      })
+      .catch(error => console.warn('Could not refresh products:', error))
   }
 
   // Persist core datasets to offline cache for instant offline startup & browsing
@@ -475,8 +511,10 @@ export default function App() {
     // 1. Products subscription
     const unsubProducts = subscribeToProducts(
       (items) => {
-        const cartSync = cart.syncWithProducts(items)
-        favorites.syncWithProducts(items)
+        productPageOffsetRef.current = items.length
+        setHasMoreProducts(items.length === PRODUCT_PAGE_SIZE)
+        const cartSync = cart.syncWithProducts(items, false)
+        favorites.syncWithProducts(items, false)
         setProducts(applySavedProductOrder(items, productOrderRef.current))
         setDbConnected(true)
         setIsLoadingInitialData(false)
@@ -484,10 +522,6 @@ export default function App() {
         reportNetworkOnline(true)
 
         const syncMessages: string[] = []
-        if (cartSync.removed.length > 0) {
-          const names = cartSync.removed.slice(0, 2).map(item => `«${item.name}»`).join('، ')
-          syncMessages.push(`أزيلت ${names}${cartSync.removed.length > 2 ? ' ومنتجات أخرى' : ''} لعدم توفرها أو نشرها`)
-        }
         if (cartSync.priceChanges.length > 0) {
           const names = cartSync.priceChanges.slice(0, 2).map(item => `«${item.name}»`).join('، ')
           syncMessages.push(`حُدّثت أسعار ${names}${cartSync.priceChanges.length > 2 ? ' ومنتجات أخرى' : ''}`)
@@ -650,6 +684,12 @@ export default function App() {
     newOrders.forEach(order => notifyNewOrder(order, settings))
     if (newOrders.length > 0) {
       setUnseenOrdersCount(c => c + newOrders.length)
+      notify(
+        newOrders.length === 1
+          ? `وصل طلب جديد من ${newOrders[0].customer || 'عميل جديد'} 🛍️`
+          : `وصلت ${newOrders.length} طلبات جديدة 🛍️`,
+        'success',
+      )
     }
     knownOrderIdsRef.current = currentIds
   }, [orders, ordersLoaded, authReady, adminUser?.email])
@@ -744,6 +784,10 @@ export default function App() {
     }
     if (!cart.items.length) {
       notify('لم تعد هناك منتجات متاحة في السلة. أضف المنتجات المطلوبة ثم حاول مجدداً.', 'error')
+      return false
+    }
+    if (details.fulfillmentMethod === 'pickup' && settings.pickupEnabled === false) {
+      notify('خدمة الاستلام من المعرض متوقفة حالياً. اختر التوصيل للمنزل ثم حاول مجدداً.', 'error')
       return false
     }
 
@@ -851,7 +895,7 @@ export default function App() {
         customer: details.customer,
         total: savedOrderTotal,
         itemsCount: cart.count,
-        date: new Date().toLocaleDateString('ar-EG'),
+        date: formatStoreDateTime(new Date()),
       })
       cart.clear()
       setOrderConfirmation({ orderId, order: fullCreatedOrder, hasReceipt: Boolean(details.paymentReceiptUrl) })
@@ -956,7 +1000,7 @@ export default function App() {
           customer: details.customer,
           total: orderTotal,
           itemsCount: cart.count,
-          date: new Date().toLocaleDateString('ar-EG'),
+          date: formatStoreDateTime(new Date()),
         })
         cart.clear()
         setOrderConfirmation({ orderId: tempId, order: offlineOrder, hasReceipt: Boolean(details.paymentReceiptUrl) })
@@ -1487,6 +1531,9 @@ export default function App() {
                     isLoading={isLoadingInitialData && products.length === 0}
                     loadError={initialLoadError && products.length === 0}
                     onRetry={handleRetryInitialLoad}
+                    onLoadMoreProducts={handleLoadMoreProducts}
+                    hasMoreProducts={hasMoreProducts}
+                    isLoadingMoreProducts={isLoadingMoreProducts}
                   />
                 </StoreLayout>
               }
@@ -1511,6 +1558,9 @@ export default function App() {
                     isLoading={isLoadingInitialData && products.length === 0}
                     loadError={initialLoadError && products.length === 0}
                     onRetry={handleRetryInitialLoad}
+                    onLoadMoreProducts={handleLoadMoreProducts}
+                    hasMoreProducts={hasMoreProducts}
+                    isLoadingMoreProducts={isLoadingMoreProducts}
                   />
                 </StoreLayout>
               }
@@ -1634,13 +1684,13 @@ export default function App() {
                       onUpdateProduct={handleUpdateProduct}
                       onReceiveStock={async input => {
                         await receiveInventoryStock(input)
-                        subscribeToProducts(items => setProducts(applySavedProductOrder(items, productOrderRef.current)))
+                        refreshProductsNow()
                         subscribeToInventoryBatches(setBatches)
                         subscribeToInventoryTransactions(setTransactions)
                       }}
                       onAdjustStock={async input => {
                         await adjustInventoryStock(input)
-                        subscribeToProducts(items => setProducts(applySavedProductOrder(items, productOrderRef.current)))
+                        refreshProductsNow()
                         subscribeToInventoryTransactions(setTransactions)
                       }}
                       onDeleteBatch={async batchId => {
@@ -1652,7 +1702,7 @@ export default function App() {
                         await deleteInventoryTransaction(transactionId)
                         subscribeToInventoryTransactions(setTransactions)
                       }}
-                      onRefreshProducts={() => subscribeToProducts(items => setProducts(applySavedProductOrder(items, productOrderRef.current)))}
+                      onRefreshProducts={refreshProductsNow}
                       onRefreshBatches={() => subscribeToInventoryBatches(setBatches)}
                       onRefreshTransactions={() => subscribeToInventoryTransactions(setTransactions)}
                       notify={(msg, type) => notify(msg, type ?? 'success')}

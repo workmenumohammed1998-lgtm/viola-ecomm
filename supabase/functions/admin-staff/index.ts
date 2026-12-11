@@ -54,9 +54,10 @@ Deno.serve(async request => {
   const body = await request.json().catch(() => ({}))
   if (body.action === 'create') {
     const input = body.staff || {}
-    const email = String(input.email || '').trim().toLowerCase()
+    const username = String(input.username || '').trim().toLowerCase()
+    const email = `${username}@auth.viola.local`
     const password = String(input.password || '')
-    if (!email || !password || password.length < 6) return response({ error: 'البريد الإلكتروني وكلمة المرور (6 أحرف على الأقل) مطلوبان.' }, 400)
+    if (!username || !password || password.length < 6) return response({ error: 'اسم المستخدم وكلمة المرور (6 أحرف على الأقل) مطلوبان.' }, 400)
 
     const { data: createdAuth, error: createAuthError } = await admin.auth.admin.createUser({
       email,
@@ -70,10 +71,9 @@ Deno.serve(async request => {
       id: `staff-${crypto.randomUUID()}`,
       auth_user_id: createdAuth.user.id,
       name: String(input.name || ''),
-      username: String(input.username || email.split('@')[0]).trim().toLowerCase(),
+      username,
       email,
       phone: input.phone || null,
-      password_hash: '',
       role: input.role || 'custom',
       role_title: input.roleTitle || 'موظف',
       permissions: Array.isArray(input.permissions) ? input.permissions : [],

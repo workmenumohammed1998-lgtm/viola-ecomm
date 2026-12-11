@@ -1,5 +1,6 @@
 import type { Order, SiteSettings } from '../types'
 import { formatPickupAt } from './pickupTime'
+import { formatStoreDateTime } from './dateTime'
 
 export function formatInvoiceIls(value: number) {
   return `${value.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })} ₪`
@@ -22,14 +23,7 @@ export function getInvoiceWhatsAppNumber(phone?: string) {
 }
 
 function formatInvoiceDate(value: string) {
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString('ar-EG', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  })
+  return formatStoreDateTime(value, value)
 }
 
 function formatInvoiceDisplayCurrency(order: Order) {
@@ -523,7 +517,7 @@ export function printInvoice(order: Order, settings: SiteSettings) {
 /**
  * Builds a dedicated 80mm black-and-white thermal receipt HTML for order fulfillment.
  */
-export function buildThermalOrderHtml(order: Order, settings: SiteSettings) {
+export function buildThermalOrderHtml(order: Order, settings: SiteSettings, printedBy?: string) {
   const shortId = order.id.slice(0, 8).toUpperCase()
   const location = [order.governorate, order.city, order.address].filter(Boolean).join('، ')
   const shippingStatus = getInvoiceShippingStatus(order)
@@ -537,11 +531,12 @@ export function buildThermalOrderHtml(order: Order, settings: SiteSettings) {
       const name = item.variantTitle ? `${item.productName} (${item.variantTitle})` : item.productName
       return `<tr>
         <td class="item-name">${escapeHtml(name)}</td>
-        <td class="item-qty" dir="ltr">${qty}×${escapeHtml(item.price)}</td>
+        <td class="item-qty" dir="ltr">${qty}</td>
+        <td class="item-price" dir="ltr">${escapeHtml(formatInvoiceIls(item.price))}</td>
         <td class="item-total" dir="ltr">${escapeHtml(formatInvoiceIls(item.price * qty))}</td>
       </tr>`
     }).join('')
-    : '<tr><td colspan="3" style="text-align:center;padding:8px 0;">لا توجد منتجات</td></tr>'
+    : '<tr><td colspan="4" style="text-align:center;padding:8px 0;">لا توجد منتجات</td></tr>'
 
   return `<!doctype html>
 <html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>إيصال حراري #${escapeHtml(shortId)}</title>
@@ -569,7 +564,7 @@ body {
 .box-title { font-weight: 900; font-size: 11px; border-bottom: 1px dashed #000; padding-bottom: 2px; margin-bottom: 4px; }
 table { width: 100%; border-collapse: collapse; margin: 4px 0; font-size: 10.5px; }
 th { border-top: 1.5px solid #000; border-bottom: 1.5px solid #000; padding: 4px 2px; text-align: right; font-weight: 900; font-size: 10px; }
-th.num, td.item-qty, td.item-total { text-align: left; white-space: nowrap; }
+ th.num, td.item-qty, td.item-price, td.item-total { text-align: left; white-space: nowrap; }
 td { border-bottom: 1px dotted #000; padding: 4px 2px; vertical-align: top; }
 td.item-name { font-weight: 700; word-break: break-word; }
 .totals { margin-top: 6px; font-size: 11px; }
@@ -596,6 +591,7 @@ td.item-name { font-weight: 700; word-break: break-word; }
 
   <div class="meta-row"><span class="meta-label">رقم الطلب:</span><strong dir="ltr">#${escapeHtml(shortId)}</strong></div>
   <div class="meta-row"><span class="meta-label">التاريخ:</span><span>${escapeHtml(formatInvoiceDate(order.createdAt))}</span></div>
+  ${printedBy ? `<div class="meta-row"><span class="meta-label">طبع بواسطة:</span><span>${escapeHtml(printedBy)}</span></div>` : ''}
   <div class="meta-row"><span class="meta-label">عدد القطع:</span><span>${order.itemsCount || order.items.length}</span></div>
 
   <div class="box">
@@ -611,7 +607,8 @@ td.item-name { font-weight: 700; word-break: break-word; }
       <tr>
         <th>الصنف</th>
         <th class="num">الكمية</th>
-        <th class="num">المجموع</th>
+        <th class="num">السعر</th>
+        <th class="num">إجمالي المبلغ</th>
       </tr>
     </thead>
     <tbody>${itemsHtml}</tbody>
@@ -623,7 +620,7 @@ td.item-name { font-weight: 700; word-break: break-word; }
     <div class="total-row"><span>الشحن:</span><span>${shippingStatus === 'free' ? 'مجاني' : 'حسب المنطقة'}</span></div>
     <div class="total-row"><span>الدفع:</span><span>${escapeHtml(paymentLabel)} (${escapeHtml(paymentState)})</span></div>
     <div class="grand-total">
-      <span>الإجمالي المطلوب</span>
+       <span>إجمالي المبلغ</span>
       <span dir="ltr">${escapeHtml(formatInvoiceIls(order.total))}</span>
     </div>
   </div>
@@ -641,13 +638,13 @@ td.item-name { font-weight: 700; word-break: break-word; }
 </body></html>`
 }
 
-export function printThermalOrder(order: Order, settings: SiteSettings) {
+export function printThermalOrder(order: Order, settings: SiteSettings, printedBy?: string) {
   if (typeof window === 'undefined') return false
   const printWindow = window.open('', '_blank', 'width=420,height=680')
   if (!printWindow) return false
   printWindow.opener = null
   printWindow.document.open()
-  printWindow.document.write(buildThermalOrderHtml(order, settings))
+  printWindow.document.write(buildThermalOrderHtml(order, settings, printedBy))
   printWindow.document.close()
   return true
 }

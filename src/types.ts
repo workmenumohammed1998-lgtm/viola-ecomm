@@ -435,6 +435,8 @@ export type SiteSettings = {
   freeShippingEnabled?: boolean
   freeShippingThreshold: number
   deliveryCities: DeliveryCity[]
+  /** Controls whether customers can choose in-store pickup at checkout. */
+  pickupEnabled?: boolean
   deliveryFeeEnabled?: boolean
   deliveryFeeAddToInvoice?: boolean
   deliveryFeeOnCashOnDelivery?: boolean
@@ -467,6 +469,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
     { name: 'غزة', fee: 0 }, { name: 'النصر', fee: 0 }, { name: 'الرمال', fee: 0 }, { name: 'التجمع', fee: 0 },
     { name: 'دير البلح', fee: 0 }, { name: 'خان يونس', fee: 0 }, { name: 'رفح', fee: 0 }, { name: 'شمال غزة', fee: 0 },
   ],
+  pickupEnabled: true,
   deliveryFeeEnabled: false,
   deliveryFeeAddToInvoice: true,
   deliveryFeeOnCashOnDelivery: true,

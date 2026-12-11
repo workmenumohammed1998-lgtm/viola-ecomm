@@ -27,6 +27,7 @@ import {
 } from 'lucide-react'
 import type { AuditLog, AuditActionType, AdminUser } from '../../types'
 import { fetchAuditLogs } from '../../utils/staffService'
+import { formatStoreDateTime } from '../../utils/dateTime'
 
 interface Props {
   currentUser: AdminUser
@@ -78,7 +79,7 @@ export default function AdminLogs({ currentUser, notify }: Props) {
         l.actionLabel,
         l.entity,
         `"${(l.details || '').replace(/"/g, '""')}"`,
-        new Date(l.createdAt).toLocaleString('ar-EG'),
+        formatStoreDateTime(l.createdAt),
       ])
       const csv =
         'data:text/csv;charset=utf-8,\uFEFF' +
@@ -347,15 +348,13 @@ export default function AdminLogs({ currentUser, notify }: Props) {
                   const EntityIcon = getEntityIcon(log.entity)
                   const ActionIcon = badge.icon
                   const logDate = new Date(log.createdAt)
-                  const formattedTime = logDate.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
-                  const formattedDate = logDate.toLocaleDateString('ar-EG', { year: 'numeric', month: 'short', day: 'numeric' })
+                  const formattedDateTime = formatStoreDateTime(logDate)
 
                   return (
                     <tr key={log.id} className="hover:bg-[#F7E3EA]/40 transition-colors">
                       {/* Date & Time */}
                       <td className="p-4 whitespace-nowrap">
-                        <span className="font-mono text-[#4F1B30] font-bold block">{formattedTime}</span>
-                        <span className="text-[10px] text-[#855A6B] block mt-0.5">{formattedDate}</span>
+                        <span className="font-mono text-[#4F1B30] font-bold block">{formattedDateTime}</span>
                       </td>
 
                       {/* User */}

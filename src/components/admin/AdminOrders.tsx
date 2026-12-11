@@ -27,6 +27,7 @@ import {
 } from '../../utils/manualInvoice'
 import type { AdminUser } from '../../types'
 import { hasPermission } from '../../utils/staffRoles'
+import { formatStoreDateTime } from '../../utils/dateTime'
 
 // ── Props ────────────────────────────────────────────────────────────────
 
@@ -91,9 +92,7 @@ function todayKey() { return localDateKey(new Date().toISOString()) }
 
 function formatDate(value: string) {
   const d = new Date(value)
-  return Number.isNaN(d.getTime())
-    ? '—'
-    : d.toLocaleString('ar-EG', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+  return formatStoreDateTime(d)
 }
 
 function formatDateShort(value: string) {
@@ -145,7 +144,7 @@ function paymentStatusView(order: Pick<Order, 'status' | 'paymentStatus'>) {
 }
 
 function getOrderLocation(order: Order) {
-  return [order.governorate, order.city].filter(Boolean).join('، ') || order.address || ''
+  return [order.governorate, order.city, order.address].filter(Boolean).join('، ')
 }
 
 function getWhatsAppNumber(phone?: string) {
@@ -194,8 +193,16 @@ function OrderCostBreakdown({ order }: { order: Order }) {
       {(order.items || []).map((item, idx) => {
         const qty = item.quantity ?? 1
         return (
-          <div key={`${item.productId}-${idx}`} className="flex items-start justify-between gap-3 text-[#855A6B]">
-            <span className="leading-relaxed">{item.productName}{item.variantTitle ? ` (${item.variantTitle})` : ''} × {qty}</span>
+          <div key={`${item.productId}-${idx}`} className="flex items-center justify-between gap-3 text-[#855A6B]">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <img
+                src={item.image || '/viola-icon.svg'}
+                alt={item.productName}
+                className="w-11 h-11 rounded-xl border border-[#EED5DF] bg-white object-cover shrink-0"
+                onError={event => { event.currentTarget.src = '/viola-icon.svg' }}
+              />
+              <span className="leading-relaxed min-w-0">{item.productName}{item.variantTitle ? ` (${item.variantTitle})` : ''} × {qty}</span>
+            </div>
             <span className="font-semibold text-[#4F1B30] whitespace-nowrap shrink-0" dir="ltr">{formatIls((Number(item.price) || 0) * qty)}</span>
           </div>
         )
@@ -344,7 +351,10 @@ export default function AdminOrders({
     invoice:  (o: Order) => { setSelectedOrder(null); setInvoiceOrder(o) },
     payment:  (o: Order) => { setSelectedOrder(null); setPaymentOrder(o) },
     receipt:  (url: string, o: Order) => { setSelectedOrder(null); setViewingReceipt({ url, order: o }) },
-    thermal:  (o: Order) => { if (!printThermalOrder(o, settings)) notify('يرجى السماح بالنوافذ المنبثقة لطباعة الإيصال.', 'error') },
+    thermal:  (o: Order) => {
+      const printedBy = user?.name || user?.username || user?.email || 'المستخدم الحالي'
+      if (!printThermalOrder(o, settings, printedBy)) notify('يرجى السماح بالنوافذ المنبثقة لطباعة الإيصال.', 'error')
+    },
     whatsapp: (o: Order) => handleSendPaymentMessage(o),
     status:   (id: string, s: OrderStatus) => void handleStatusChange(id, s),
   }
@@ -849,6 +859,23 @@ function OrderDrawer({
 
 // ── OrderRow ──────────────────────────────────────────────────────────────
 
+function PhoneActionMenu({ phone }: { phone?: string }) {
+  if (!phone) return null
+  const telPhone = phone.replace(/[^\d+]/g, '')
+  const whatsappPhone = getWhatsAppNumber(phone)
+  return (
+    <details className="relative inline-block" onClick={event => event.stopPropagation()}>
+      <summary className="list-none cursor-pointer select-none text-[11px] text-[#855A6B] hover:text-[#B2456E] font-mono" dir="ltr">
+        {phone}
+      </summary>
+      <div className="absolute z-20 top-full right-0 mt-1 min-w-28 rounded-xl border border-[#EED5DF] bg-white p-1.5 shadow-lg" dir="rtl">
+        <a href={`tel:${telPhone}`} className="block rounded-lg px-2.5 py-2 text-[11px] font-bold text-[#4F1B30] hover:bg-[#FBF5F6] no-underline">اتصال</a>
+        {whatsappPhone && <a href={`https://wa.me/${whatsappPhone}`} target="_blank" rel="noopener noreferrer" className="block rounded-lg px-2.5 py-2 text-[11px] font-bold text-emerald-700 hover:bg-emerald-50 no-underline">واتساب</a>}
+      </div>
+    </details>
+  )
+}
+
 function OrderRow({ order, updatingStatus, onSelect, onUpdateStatus }: {
   order: Order
   updatingStatus: boolean
@@ -856,14 +883,16 @@ function OrderRow({ order, updatingStatus, onSelect, onUpdateStatus }: {
   onUpdateStatus: (id: string, status: OrderStatus) => void
 }) {
   const payment    = paymentStatusView(order)
-  const cleanPhone = (order.phone || '').replace(/[^\d+]/g, '')
 
   return (
     <tr onClick={onSelect} className="hover:bg-[#FBF5F6] transition-colors cursor-pointer">
       {/* ID + relative time */}
       <td className="px-4 py-3.5">
         <span className="text-xs font-mono text-[#855A6B]" dir="ltr">#{order.id.slice(0, 8)}</span>
-        <span className="block text-[11px] text-[#855A6B] mt-0.5" title={formatDate(order.createdAt)}>
+        <span className="block text-[10px] text-[#855A6B] mt-0.5 whitespace-nowrap" title={formatDate(order.createdAt)}>
+          {formatDate(order.createdAt)}
+        </span>
+        <span className="block text-[10px] text-[#B2456E] mt-0.5" title={formatDate(order.createdAt)}>
           {formatDateShort(order.createdAt)}
         </span>
       </td>
@@ -872,19 +901,14 @@ function OrderRow({ order, updatingStatus, onSelect, onUpdateStatus }: {
       <td className="px-4 py-3.5">
         <strong className="block text-sm text-[#4F1B30]">{order.customer}</strong>
         {order.phone && (
-          <div className="flex items-center gap-1.5 text-[11px] text-[#855A6B] mt-0.5" dir="ltr">
-            {order.phone}
-            {cleanPhone && (
-              <a href={`https://wa.me/${cleanPhone}`} target="_blank" rel="noopener noreferrer"
-                className="text-emerald-600 hover:text-emerald-800" onClick={e => e.stopPropagation()} title="واتساب">
-                <MessageCircle className="w-3.5 h-3.5" />
-              </a>
-            )}
+          <div className="flex items-center gap-1.5 mt-0.5">
+            <PhoneActionMenu phone={order.phone} />
           </div>
         )}
-        {getOrderLocation(order) && (
-          <span className="text-[10px] text-[#855A6B] mt-0.5 block">{getOrderLocation(order)}</span>
-        )}
+        <span className="text-[10px] text-[#855A6B] mt-1 block font-semibold">
+          {order.fulfillmentMethod === 'pickup' ? 'استلام من المعرض' : `توصيل — ${order.city || 'المدينة غير محددة'}`}
+        </span>
+        {order.fulfillmentMethod !== 'pickup' && getOrderLocation(order) && <span className="text-[10px] text-[#855A6B] mt-0.5 block">العنوان: {getOrderLocation(order)}</span>}
         {order.fulfillmentMethod === 'pickup' && order.pickupAt && (
           <span className="text-[10px] text-amber-700 mt-1 block font-bold">استلام من المعرض: {formatPickupAt(order.pickupAt)}</span>
         )}
@@ -939,7 +963,6 @@ function OrderCard({ order, updatingStatus, onSelect, onUpdateStatus }: {
   onUpdateStatus: (id: string, status: OrderStatus) => void
 }) {
   const payment    = paymentStatusView(order)
-  const cleanPhone = (order.phone || '').replace(/[^\d+]/g, '')
   const itemCount  = order.itemsCount ?? order.items.reduce((s, i) => s + (i.quantity ?? 1), 0)
 
   return (
@@ -952,15 +975,15 @@ function OrderCard({ order, updatingStatus, onSelect, onUpdateStatus }: {
           <span className="text-[10px] font-mono text-[#855A6B]" dir="ltr">#{order.id.slice(0, 8)}</span>
           <h3 className="font-bold text-base text-[#4F1B30] m-0 mt-0.5 truncate">{order.customer}</h3>
           {order.phone && (
-            <div className="flex items-center gap-1.5 text-[11px] text-[#855A6B] mt-0.5" dir="ltr" onClick={e => e.stopPropagation()}>
-              {order.phone}
-              {cleanPhone && (
-                <a href={`https://wa.me/${cleanPhone}`} target="_blank" rel="noopener noreferrer" className="text-emerald-600">
-                  <MessageCircle className="w-3.5 h-3.5" />
-                </a>
-              )}
+            <div className="flex items-center gap-1.5 mt-0.5" onClick={e => e.stopPropagation()}>
+              <PhoneActionMenu phone={order.phone} />
             </div>
           )}
+          <div className="text-[10px] text-[#855A6B] mt-1 font-semibold">
+            {order.fulfillmentMethod === 'pickup' ? 'استلام من المعرض' : `توصيل — ${order.city || 'المدينة غير محددة'}`}
+          </div>
+          {order.fulfillmentMethod === 'pickup' && order.pickupAt && <div className="text-[10px] text-amber-700 mt-0.5 font-bold">موعد الاستلام: {formatPickupAt(order.pickupAt)}</div>}
+          {order.fulfillmentMethod !== 'pickup' && getOrderLocation(order) && <div className="text-[10px] text-[#855A6B] mt-0.5">العنوان: {getOrderLocation(order)}</div>}
         </div>
         <div className="text-left shrink-0">
           <strong className="text-lg text-[#B2456E] block font-black">{formatIls(order.total)}</strong>
@@ -983,8 +1006,8 @@ function OrderCard({ order, updatingStatus, onSelect, onUpdateStatus }: {
 
       {/* Footer: date + status + actions */}
       <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#EED5DF]">
-        <span className="text-[11px] text-[#855A6B]" title={formatDate(order.createdAt)}>
-          <CalendarDays className="w-3 h-3 inline ml-1" />{formatDateShort(order.createdAt)}
+        <span className="text-[10px] text-[#855A6B]" title={formatDate(order.createdAt)}>
+          <CalendarDays className="w-3 h-3 inline ml-1" />{formatDate(order.createdAt)}
         </span>
         <div className="flex items-center gap-1.5" onClick={e => e.stopPropagation()}>
           <SelectMenu value={order.status} options={STATUS_OPTIONS}

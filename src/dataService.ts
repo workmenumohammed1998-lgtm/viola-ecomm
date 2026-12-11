@@ -3,7 +3,7 @@ import { DEFAULT_SITE_SETTINGS, type SiteSettings } from './types'
 import { resolveStoreName } from './utils/brand'
 import { sanitizePaymentMethods, sanitizeDeliveryCities, isCorruptedEncoding } from './utils/paymentUtils'
 import { isNetworkError } from './utils/offlineSync'
-import { clearSupabaseSession, deleteStorageUrls, supabaseFetch, supabaseRequest, supabaseRpc, supabaseSignIn, uploadToSupabaseStorage } from './supabase'
+import { clearSupabaseSession, deleteStorageUrls, supabaseFetch, supabaseGetCurrentUser, supabaseRequest, supabaseRpc, supabaseSignIn, supabaseSignOut, uploadToSupabaseStorage } from './supabase'
 
 export { deleteStorageUrls }
 
@@ -55,6 +55,12 @@ const normalizeProduct = (row: any) => ({
   costPrice: typeof row?.costPrice === 'number' ? row.costPrice : (typeof row?.cost_price === 'number' ? row.cost_price : 0),
 })
 const normalizeCategory = (row: any) => ({ ...row, id: String(row?.id ?? id()), name: String(row?.name ?? row?.name_ar ?? ''), slug: String(row?.slug ?? ''), description: row?.description ?? '', imageUrl: row?.imageUrl ?? row?.image_url ?? '', isVisible: row?.isVisible ?? row?.is_visible ?? true, order: Number(row?.order ?? row?.sort_order ?? 0) })
+export const PRODUCT_PAGE_SIZE = 48
+const PRODUCT_SELECT = 'id,category_id,name,description,price,discount_price,discount_start_date,discount_end_date,stock_quantity,low_stock_threshold,is_available,is_published,is_featured,images,variants,options,has_variants,sort_order,created_at,updated_at'
+export async function fetchProductsPage(offset = 0, limit = PRODUCT_PAGE_SIZE): Promise<any[]> {
+  const rows = await supabaseFetch<any>('products', `?select=${PRODUCT_SELECT}&is_published=eq.true&order=created_at.desc&limit=${limit}&offset=${Math.max(0, offset)}`)
+  return rows.map(normalizeProduct)
+}
 const empty = (value: any[] = []) => (onSuccess: (items: any[]) => void) => { onSuccess([...value]); return () => {} }
 const id = () => `mock-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
 const unsupported = async () => { throw new Error('وضع البيانات المؤقت مفعل. لم يتم تنفيذ أي اتصال خارجي.') }
@@ -66,7 +72,11 @@ export async function signInAdmin(email: string, password: string): Promise<Admi
 
 // Remove admin session on sign‑out
 export async function signOutAdmin() {
-  clearSupabaseSession()
+  if (import.meta.env.VITE_DATA_MODE === 'supabase') {
+    await supabaseSignOut().catch(() => clearSupabaseSession())
+  } else {
+    clearSupabaseSession()
+  }
   sessionStorage.removeItem('mock-admin-session')
   localStorage.removeItem('mock-admin-session')
 }
@@ -93,47 +103,51 @@ export function observeAdminAuth(onChange: (user: AdminUser | null) => void) {
     }
   }
   const current = get()
-  onChange(current)
+  if (import.meta.env.VITE_DATA_MODE !== 'supabase') {
+    onChange(current)
+  } else {
+    // The cached profile is only a rendering hint. The Supabase Auth JWT is authoritative.
+    void (async () => {
+      try {
+        const authUser = await supabaseGetCurrentUser()
+        if (!authUser) {
+          clearSupabaseSession()
+          sessionStorage.removeItem('mock-admin-session')
+          localStorage.removeItem('mock-admin-session')
+          onChange(null)
+          return
+        }
 
-  // Refresh permissions & status from public.staff so permission updates take effect immediately
-  if (current && import.meta.env.VITE_DATA_MODE === 'supabase') {
-    const email = (current as any).email as string | undefined
-    const username = (current as any).username as string | undefined
-    const filter = username
-      ? `?username=eq.${encodeURIComponent(username.toLowerCase())}&limit=1`
-      : email
-        ? `?email=eq.${encodeURIComponent(email.toLowerCase())}&limit=1`
-        : ''
-    if (filter) {
-      void supabaseFetch<any>('staff', filter)
-        .then(rows => {
-          const s = rows[0]
-          if (!s) return
-          if (s.status === 'inactive') {
-            clearSupabaseSession()
-            sessionStorage.removeItem('mock-admin-session')
-            localStorage.removeItem('mock-admin-session')
-            onChange(null)
-            return
-          }
-          const isMaster =
-            String(s.username || '').toLowerCase() === 'admin' ||
-            String(s.email || '').toLowerCase() === ADMIN_EMAIL.toLowerCase()
-          const updated: any = {
-            ...current,
-            role: s.role,
-            roleTitle: s.role_title || (current as any).roleTitle,
-            isSuperAdmin: isMaster || s.role === 'super_admin',
-            permissions: isMaster ? undefined : (Array.isArray(s.permissions) ? s.permissions : []),
-          }
-          sessionStorage.setItem('mock-admin-session', JSON.stringify(updated))
-          if (localStorage.getItem('mock-admin-session')) {
-            localStorage.setItem('mock-admin-session', JSON.stringify(updated))
-          }
-          onChange(updated)
-        })
-        .catch(() => {})
-    }
+        const rows = await supabaseFetch<any>('staff', `?auth_user_id=eq.${encodeURIComponent(authUser.id)}&limit=1`)
+        const s = rows[0]
+        if (!s || s.status === 'inactive') {
+          await supabaseSignOut().catch(() => clearSupabaseSession())
+          sessionStorage.removeItem('mock-admin-session')
+          localStorage.removeItem('mock-admin-session')
+          onChange(null)
+          return
+        }
+
+        const isMaster =
+          String(s.role || '').toLowerCase() === 'super_admin' ||
+          String(s.username || '').toLowerCase() === 'admin' ||
+          String(s.email || '').toLowerCase() === ADMIN_EMAIL.toLowerCase()
+        const updated: any = {
+          ...(current || {}),
+          id: authUser.id,
+          email: authUser.email || s.email,
+          role: s.role,
+          roleTitle: s.role_title,
+          isSuperAdmin: isMaster,
+          permissions: isMaster ? undefined : (Array.isArray(s.permissions) ? s.permissions : []),
+        }
+        sessionStorage.setItem('mock-admin-session', JSON.stringify(updated))
+        if (localStorage.getItem('mock-admin-session')) localStorage.setItem('mock-admin-session', JSON.stringify(updated))
+        onChange(updated)
+      } catch {
+        onChange(null)
+      }
+    })()
   }
 
   const storageHandler = (e: StorageEvent) => {
@@ -245,16 +259,21 @@ export const subscribeToProducts = (onSuccess: (x: any[]) => void, onError?: (e:
   let stopped = false
   let onlineTimer: number | null = null
   let lastSnapshot: string | null = null
+  let lastLoadedAt = 0
+  const refreshWindowMs = 2 * 60 * 1000
   const load = () => {
     if (stopped) return
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return
-    void supabaseFetch<any>('products')
+    const now = Date.now()
+    if (lastLoadedAt > 0 && now - lastLoadedAt < refreshWindowMs) return
+    void fetchProductsPage(0)
       .then(data => {
         if (stopped) return
+        lastLoadedAt = Date.now()
         const snapshot = JSON.stringify(data)
         if (snapshot === lastSnapshot) return
         lastSnapshot = snapshot
-        onSuccess(data.map(normalizeProduct))
+        onSuccess(data)
       })
       .catch(e => {
         lastSnapshot = null
@@ -262,23 +281,25 @@ export const subscribeToProducts = (onSuccess: (x: any[]) => void, onError?: (e:
       })
   }
   load()
-  const timer = window.setInterval(load, 15000)
-  const onFocus = () => load()
+  const onFocus = () => {
+    if (document.visibilityState === 'visible') load()
+  }
   const onOnline = () => {
     if (onlineTimer !== null) window.clearTimeout(onlineTimer)
     onlineTimer = window.setTimeout(load, 600)
   }
   window.addEventListener('focus', onFocus)
+  document.addEventListener('visibilitychange', onFocus)
   window.addEventListener('online', onOnline)
   return () => {
     stopped = true
-    window.clearInterval(timer)
     if (onlineTimer !== null) window.clearTimeout(onlineTimer)
     window.removeEventListener('focus', onFocus)
+    document.removeEventListener('visibilitychange', onFocus)
     window.removeEventListener('online', onOnline)
   }
 }
-export const subscribeToCategories = (onSuccess: (x: any[]) => void) => { void supabaseFetch<any>('categories').then(data => onSuccess(data.map(normalizeCategory))).catch(() => onSuccess([])); return () => {} }
+export const subscribeToCategories = (onSuccess: (x: any[]) => void) => { void supabaseFetch<any>('categories', '?select=id,name,slug,description,image_url,is_visible,order,created_at,updated_at&is_visible=eq.true&order=order.asc&limit=100').then(data => onSuccess(data.map(normalizeCategory))).catch(() => onSuccess([])); return () => {} }
 const toCamelKey = (key: string) => key.replace(/_([a-z0-9])/g, (_match, char: string) => char.toUpperCase())
 /** Map snake_case columns to the camelCase names the UI types expect. */
 const camelize = (value: any): any => {
@@ -299,14 +320,46 @@ const fromRow = (row: any) => {
   if (!normalized.updatedAt) normalized.updatedAt = row?.updated_at
   return normalized
 }
+
+// Supabase/PostgREST commonly caps a single response at 1000 rows. Always
+// page through large operational tables so admin reports never silently omit
+// older records.
+const DATA_PAGE_SIZE = 1000
+async function fetchAllRows<T>(table: string, query = ''): Promise<T[]> {
+  const baseQuery = query
+    .replace(/([?&])limit=[^&]*/i, '$1')
+    .replace(/([?&])offset=[^&]*/i, '$1')
+    .replace(/\?&/, '?')
+    .replace(/&&+/g, '&')
+    .replace(/[?&]$/, '')
+  const rows: T[] = []
+  let offset = 0
+  while (true) {
+    const separator = baseQuery.includes('?') ? '&' : '?'
+    const page = await supabaseFetch<T>(table, `${baseQuery}${separator}limit=${DATA_PAGE_SIZE}&offset=${offset}`)
+    rows.push(...page)
+    if (page.length < DATA_PAGE_SIZE) return rows
+    offset += DATA_PAGE_SIZE
+  }
+}
+
 export const subscribeToOrders = (onSuccess: (x: any[]) => void, onError?: (e: Error) => void) => {
   let stopped = false
   let onlineTimer: number | null = null
+  let lastLoadedAt = 0
+  let latestOrderId: string | null = null
+  const refreshWindowMs = 60 * 1000
+  const pollTimerMs = 60 * 1000
   const load = () => {
     if (stopped) return
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return
-    void supabaseFetch<any>('orders', '?is_archived=eq.false&order=created_at.desc')
-      .then(data => { if (!stopped) onSuccess(data.map(fromRow)) })
+    if (lastLoadedAt > 0 && Date.now() - lastLoadedAt < refreshWindowMs) return
+    void fetchAllRows<any>('orders', '?select=id,customer,phone,email,governorate,city,address,fulfillment_method,pickup_at,items,total,items_count,display_currency,display_rate,display_total,shipping_status,shipping_fee,payment_status,payment_method,payment_method_label,payment_reference,payment_receipt_url,payment_confirmed_at,coupon_code,discount_amount,status,is_archived,created_at,updated_at&is_archived=eq.false&order=created_at.desc')
+      .then(data => {
+        lastLoadedAt = Date.now()
+        latestOrderId = data[0]?.id ? String(data[0].id) : latestOrderId
+        if (!stopped) onSuccess(data.map(fromRow))
+      })
       .catch(async (firstError) => {
         if (isNetworkError(firstError)) {
           if (!stopped) onError?.(firstError)
@@ -315,8 +368,9 @@ export const subscribeToOrders = (onSuccess: (x: any[]) => void, onError?: (e: E
         // Backward compatibility for databases where the archive migration
         // has not been applied yet.
         try {
-          const legacyRows = await supabaseFetch<any>('orders', '?order=created_at.desc')
+          const legacyRows = await fetchAllRows<any>('orders', '?select=id,customer,phone,email,governorate,city,address,fulfillment_method,pickup_at,items,total,items_count,display_currency,display_rate,display_total,shipping_status,shipping_fee,payment_status,payment_method,payment_method_label,payment_reference,payment_receipt_url,payment_confirmed_at,coupon_code,discount_amount,status,is_archived,created_at,updated_at&order=created_at.desc')
           const visibleRows = legacyRows.filter(row => row?.is_archived !== true)
+          latestOrderId = visibleRows[0]?.id ? String(visibleRows[0].id) : latestOrderId
           if (!stopped) onSuccess(visibleRows.map(fromRow))
         } catch {
           if (!stopped) onError?.(firstError)
@@ -324,19 +378,42 @@ export const subscribeToOrders = (onSuccess: (x: any[]) => void, onError?: (e: E
       })
   }
   load()
-  const timer = window.setInterval(load, 5000)
-  const onFocus = () => load()
+  // Keep the admin badge/notification live while the dashboard stays open.
+  // Poll only the newest id every minute; the full paginated list is fetched
+  // only when a genuinely new order appears.
+  const pollForNewOrders = () => {
+    if (stopped || typeof navigator !== 'undefined' && navigator.onLine === false) return
+    void supabaseFetch<any>('orders', '?select=id&is_archived=eq.false&order=created_at.desc&limit=1')
+      .then(rows => {
+        const newestId = rows[0]?.id ? String(rows[0].id) : null
+        if (newestId && latestOrderId && newestId !== latestOrderId) {
+          lastLoadedAt = 0
+          load()
+        } else if (!latestOrderId && newestId) {
+          latestOrderId = newestId
+        }
+      })
+      .catch(() => {
+        // The regular loader reports actionable auth/network errors.
+      })
+  }
+  const pollTimer = window.setInterval(pollForNewOrders, pollTimerMs)
+  const onFocus = () => {
+    if (document.visibilityState === 'visible') load()
+  }
   const onOnline = () => {
     if (onlineTimer !== null) window.clearTimeout(onlineTimer)
     onlineTimer = window.setTimeout(load, 600)
   }
   window.addEventListener('focus', onFocus)
+  document.addEventListener('visibilitychange', onFocus)
   window.addEventListener('online', onOnline)
   return () => {
     stopped = true
-    window.clearInterval(timer)
     if (onlineTimer !== null) window.clearTimeout(onlineTimer)
+    window.clearInterval(pollTimer)
     window.removeEventListener('focus', onFocus)
+    document.removeEventListener('visibilitychange', onFocus)
     window.removeEventListener('online', onOnline)
   }
 }
@@ -357,10 +434,10 @@ export const normalizeInvoice = (row: any) => {
 
 // Invoices are generated only from store orders. Legacy standalone invoices are
 // intentionally excluded from the admin/application flow.
-export const subscribeToInvoices = (onSuccess: (x: any[]) => void, onError?: (e: Error) => void) => { if (typeof navigator !== 'undefined' && navigator.onLine === false) return () => {}; void supabaseFetch<any>('invoices', '?order_id=not.is.null&order=created_at.desc').then(data => onSuccess(data.map(normalizeInvoice))).catch(e => { onError?.(e) }); return () => {} }
-export const subscribeToSubscribers = (onSuccess: (x: any[]) => void, onError?: (e: Error) => void) => { if (typeof navigator !== 'undefined' && navigator.onLine === false) return () => {}; void supabaseFetch<any>('subscribers', '?order=created_at.desc').then(data => onSuccess(data.map(fromRow))).catch(e => { onError?.(e) }); return () => {} }
-export const subscribeToCoupons = (onSuccess: (x: any[]) => void, onError?: (e: Error) => void) => { void supabaseFetch<any>('coupons').then(data => onSuccess(data.map(fromRow))).catch(e => { onError?.(e); onSuccess([]) }); return () => {} }
-export const subscribeToPromotions = (onSuccess: (x: any[]) => void, onError?: (e: Error) => void) => { void supabaseFetch<any>('promotions').then(data => onSuccess(data.map(fromRow))).catch(e => { onError?.(e); onSuccess([]) }); return () => {} }
+export const subscribeToInvoices = (onSuccess: (x: any[]) => void, onError?: (e: Error) => void) => { if (typeof navigator !== 'undefined' && navigator.onLine === false) return () => {}; void fetchAllRows<any>('invoices', '?select=id,invoice_number,order_id,customer_name,customer_phone,customer_email,customer_address,items,subtotal,discount,total,status,payment_method,notes,issued_at,created_at,updated_at,type,delivery_address,extra_discount,signature&order_id=not.is.null&order=created_at.desc').then(data => onSuccess(data.map(normalizeInvoice))).catch(e => { onError?.(e) }); return () => {} }
+export const subscribeToSubscribers = (onSuccess: (x: any[]) => void, onError?: (e: Error) => void) => { if (typeof navigator !== 'undefined' && navigator.onLine === false) return () => {}; void supabaseFetch<any>('subscribers', '?select=id,email,phone,is_active,created_at&order=created_at.desc&limit=100').then(data => onSuccess(data.map(fromRow))).catch(e => { onError?.(e) }); return () => {} }
+export const subscribeToCoupons = (onSuccess: (x: any[]) => void, onError?: (e: Error) => void) => { void supabaseFetch<any>('coupons', '?select=id,code,description,discount_type,discount_value,min_order_value,max_discount,usage_limit,times_used,is_active,expires_at,created_at,updated_at&is_active=eq.true&order=created_at.desc&limit=200').then(data => onSuccess(data.map(fromRow))).catch(e => { onError?.(e); onSuccess([]) }); return () => {} }
+export const subscribeToPromotions = (onSuccess: (x: any[]) => void, onError?: (e: Error) => void) => { void supabaseFetch<any>('promotions', '?select=id,title,description,image_url,button_text,button_url,is_active,display_order,type,start_date,end_date&is_active=eq.true&order=display_order.asc&limit=20').then(data => onSuccess(data.map(fromRow))).catch(e => { onError?.(e); onSuccess([]) }); return () => {} }
 const productPayload = (p: any) => ({
   name: p.name ?? '',
   slug: p.slug ?? '',
@@ -390,7 +467,7 @@ const BATCHES_KEY = 'alborno_inventory_batches'
 const TRANSACTIONS_KEY = 'alborno_inventory_transactions'
 
 export const subscribeToInventoryBatches = (onSuccess: (x: any[]) => void) => {
-  void supabaseFetch<any>('inventory_batches', '?order=received_at.desc&limit=1000')
+  void fetchAllRows<any>('inventory_batches', '?select=id,product_id,product_name,variant_id,variant_title,batch_number,quantity_received,quantity_remaining,unit_cost,supplier_name,notes,received_at,created_at&order=received_at.desc')
     .then(data => onSuccess(data.map(fromRow)))
     .catch(() => {
       try {
@@ -508,7 +585,7 @@ export async function deleteInventoryTransaction(transactionId: string) {
 }
 
 export const subscribeToInventoryTransactions = (onSuccess: (x: any[]) => void) => {
-  void supabaseFetch<any>('inventory_transactions', '?order=created_at.desc&limit=1000')
+  void fetchAllRows<any>('inventory_transactions', '?select=id,product_id,product_name,variant_id,variant_title,order_id,batch_id,transaction_type,quantity_change,balance_after,reason,created_by,created_at&order=created_at.desc')
     .then(data => onSuccess(data.map(row => ({ ...fromRow(row), type: row?.type ?? row?.transaction_type ?? 'manual_adjustment' }))))
     .catch(() => {
       try {
@@ -844,6 +921,33 @@ export async function deletePromotion(id: string) {
   await supabaseRequest('promotions', { method: 'DELETE' }, `?id=eq.${encodeURIComponent(id)}`)
 }
 
+export async function logStoreVisits(payloads: Array<{
+  path: string
+  device: string
+  os?: string
+  browser?: string
+  source?: string
+  city?: string
+}>) {
+  if (payloads.length === 0) return
+  try {
+    await supabaseRequest('visits', {
+      method: 'POST',
+      body: JSON.stringify(payloads.map(payload => ({
+        path: payload.path || '/',
+        device: payload.device || 'mobile',
+        os: payload.os || null,
+        browser: payload.browser || null,
+        source: payload.source || 'direct',
+        city: payload.city || null,
+      }))),
+    })
+  } catch (err) {
+    // Non-blocking background log
+    console.debug('Supabase visit log skipped or table not initialized:', err)
+  }
+}
+
 export async function logStoreVisit(payload: {
   path: string
   device: string
@@ -852,26 +956,11 @@ export async function logStoreVisit(payload: {
   source?: string
   city?: string
 }) {
-  try {
-    await supabaseRequest('visits', {
-      method: 'POST',
-      body: JSON.stringify({
-        path: payload.path || '/',
-        device: payload.device || 'mobile',
-        os: payload.os || null,
-        browser: payload.browser || null,
-        source: payload.source || 'direct',
-        city: payload.city || null,
-      }),
-    })
-  } catch (err) {
-    // Non-blocking background log
-    console.debug('Supabase visit log skipped or table not initialized:', err)
-  }
+  return logStoreVisits([payload])
 }
 
 export async function fetchStoreVisits(): Promise<any[]> {
-  return supabaseFetch<any>('visits', '?order=created_at.desc&limit=5000')
+  return fetchAllRows<any>('visits', '?select=id,path,device,os,browser,source,city,created_at&order=created_at.desc')
 }
 
 function normalizeReview(row: any): import('./types').CustomerReview {
@@ -891,7 +980,7 @@ export const subscribeToPublicReviews = (
   onSuccess: (items: import('./types').CustomerReview[]) => void,
   onError?: (e: Error) => void,
 ) => {
-  void supabaseFetch<any>('reviews', '?is_visible=eq.true&order=created_at.desc')
+  void supabaseFetch<any>('reviews', '?select=id,customer_name,city,rating,comment,order_id,is_visible,created_at&is_visible=eq.true&order=created_at.desc&limit=12')
     .then(data => onSuccess(data.map(normalizeReview)))
     .catch(e => {
       onError?.(e)
@@ -904,7 +993,7 @@ export const subscribeToAllReviews = (
   onSuccess: (items: import('./types').CustomerReview[]) => void,
   onError?: (e: Error) => void,
 ) => {
-  void supabaseFetch<any>('reviews', '?order=created_at.desc')
+  void supabaseFetch<any>('reviews', '?select=id,customer_name,city,rating,comment,order_id,is_visible,created_at&order=created_at.desc&limit=100')
     .then(data => onSuccess(data.map(normalizeReview)))
     .catch(e => {
       onError?.(e)

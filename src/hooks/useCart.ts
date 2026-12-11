@@ -88,7 +88,7 @@ export function useCart() {
     setCoupon(null)
   }, [commitCart])
 
-  const syncWithProducts = useCallback((products: Product[]): CartSyncResult => {
+  const syncWithProducts = useCallback((products: Product[], isCompleteCatalog = true): CartSyncResult => {
     const catalog = new Map(products.map(product => [product.id, product]))
     const currentById = new Map(itemsRef.current.map(item => [item.id, item]))
     const removed: CartSyncResult['removed'] = []
@@ -101,6 +101,10 @@ export function useCart() {
       const product = catalog.get(productId)
       const currentItem = currentById.get(key)
       if (!product || !product.isPublished || !product.isAvailable) {
+        if (!isCompleteCatalog && !product) {
+          if (currentItem) nextItems.push(currentItem)
+          continue
+        }
         removed.push({
           id: key,
           name: currentItem?.name || product?.name || 'صنف محذوف',

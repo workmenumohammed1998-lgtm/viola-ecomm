@@ -1,6 +1,6 @@
 -- ==============================================================================
--- 🚀 الملف الشامل الموحد لإعداد قاعدة بيانات متجر البورنو (Supabase Master Setup)
--- النسخة النهائية v3 - تسجيل دخول الموظفين بـ (اسم المستخدم + كلمة المرور) مباشرة من قاعدة البيانات
+-- 🚀 الملف الوحيد الشامل لإعداد قاعدة بيانات متجر البورنو (Supabase Master Setup)
+-- النسخة النهائية - تسجيل دخول الموظفين عبر Supabase Auth مع صلاحيات RBAC
 -- تاريخ آخر تحديث: 2026
 -- ==============================================================================
 
@@ -40,11 +40,13 @@ $$;
 create table if not exists public.categories (
   id text primary key default gen_random_uuid()::text,
   name text not null,
+  name_ar text,
   slug text not null unique,
   description text default '',
   image_url text default '',
   is_visible boolean not null default true,
   "order" integer not null default 0,
+  sort_order integer not null default 0,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -64,7 +66,10 @@ create table if not exists public.products (
   is_featured boolean not null default false,
   images jsonb not null default '[]'::jsonb,
   variants jsonb not null default '[]'::jsonb,
+  options jsonb not null default '[]'::jsonb,
   has_variants boolean not null default false,
+  is_published boolean not null default true,
+  sort_order integer not null default 0,
   sku text,
   order_count integer not null default 0,
   created_at timestamptz not null default now(),
@@ -75,6 +80,14 @@ create table if not exists public.products (
 alter table public.products add column if not exists discount_price numeric(12, 2);
 alter table public.products add column if not exists discount_start_date date;
 alter table public.products add column if not exists discount_end_date date;
+alter table public.categories add column if not exists name_ar text;
+alter table public.categories add column if not exists sort_order integer not null default 0;
+alter table public.products add column if not exists options jsonb not null default '[]'::jsonb;
+alter table public.products add column if not exists is_published boolean not null default true;
+alter table public.products add column if not exists sort_order integer not null default 0;
+alter table public.products add column if not exists slug text;
+alter table public.products add column if not exists category_name text;
+alter table public.products add column if not exists badge text;
 
 -- 4.3 جدول الطلبات (Orders)
 create table if not exists public.orders (
@@ -255,6 +268,7 @@ create table if not exists public.staff (
   username text unique,
   email text unique,
   phone text,
+  -- Deprecated compatibility column; final normalization drops it.
   password_hash text not null default '',
   role text not null default 'custom',
   role_title text not null default 'موظف',
@@ -401,6 +415,11 @@ begin
   end if;
 end $$;
 create index if not exists idx_inv_batches_product on public.inventory_batches(product_id);
+create index if not exists idx_products_published_created on public.products(is_published, created_at desc);
+create index if not exists idx_reviews_visible_created on public.reviews(is_visible, created_at desc);
+create index if not exists idx_promotions_active_order on public.promotions(is_active, display_order, start_date, end_date);
+create index if not exists idx_coupons_code_active on public.coupons(code, is_active);
+create index if not exists idx_visits_created_at on public.visits(created_at desc);
 alter table public.inventory_transactions
   add column if not exists batch_allocations jsonb not null default '[]'::jsonb;
 
@@ -440,13 +459,27 @@ set search_path = public
 as $$
   select exists (
     select 1 from public.staff s
-    where lower(s.email) = lower(coalesce(auth.jwt()->>'email', ''))
+    where s.auth_user_id = auth.uid()
       and s.status = 'active'
   );
 $$;
 
 revoke all on function public.is_store_admin() from public;
-grant execute on function public.is_store_admin() to anon, authenticated;
+grant execute on function public.is_store_admin() to authenticated;
+
+-- Username-only login resolves to an internal Auth email.
+create or replace function public.resolve_staff_auth_email(p_username text)
+returns text
+language sql stable security definer set search_path = public
+as $$
+  select lower(s.email)
+  from public.staff s
+  where lower(s.username) = lower(trim(p_username))
+    and s.status = 'active'
+  limit 1;
+$$;
+revoke all on function public.resolve_staff_auth_email(text) from public;
+grant execute on function public.resolve_staff_auth_email(text) to anon, authenticated;
 
 -- دالة التحقق من بيانات الدخول للمدير والموظفين (تدعم اسم المستخدم أو البريد الإلكتروني)
 drop function if exists public.verify_staff_credentials(text, text);
@@ -1446,16 +1479,11 @@ values ('payment-receipts', 'payment-receipts', true)
 on conflict (id) do update set public = true;
 
 drop policy if exists "allow_public_upload_receipts" on storage.objects;
-drop policy if exists "allow_public_view_receipts" on storage.objects;
 drop policy if exists "allow_admin_manage_receipts" on storage.objects;
 
 create policy "allow_public_upload_receipts"
 on storage.objects for insert to anon, authenticated
 with check (bucket_id = 'payment-receipts');
-
-create policy "allow_public_view_receipts"
-on storage.objects for select to anon, authenticated
-using (bucket_id = 'payment-receipts');
 
 create policy "allow_admin_manage_receipts"
 on storage.objects for all to authenticated
@@ -1469,24 +1497,11 @@ values
   ('category-images', 'category-images', true)
 on conflict (id) do update set public = true;
 
-drop policy if exists "allow_public_view_store_images" on storage.objects;
+-- Do not grant anon/authenticated FOR ALL on storage.objects. Public buckets
+-- are readable through their public URLs; uploads and management are defined
+-- by the scoped policies below/finalized below.
 drop policy if exists "allow_public_manage_store_images" on storage.objects;
-
-create policy "allow_public_view_store_images"
-on storage.objects for select to anon, authenticated
-using (bucket_id in ('product-images', 'category-images'));
-
-create policy "allow_public_manage_store_images"
-on storage.objects for all to anon, authenticated
-using (bucket_id in ('product-images', 'category-images'))
-with check (bucket_id in ('product-images', 'category-images'));
-
 drop policy if exists "allow_dashboard_manage_payment_receipts" on storage.objects;
-
-create policy "allow_dashboard_manage_payment_receipts"
-on storage.objects for all to anon, authenticated
-using (bucket_id = 'payment-receipts')
-with check (bucket_id = 'payment-receipts');
 
 -- ==============================================================================
 -- 10. البيانات الافتراضية الأولية (Initial Seed Data)
@@ -1499,7 +1514,6 @@ insert into public.staff (
   username,
   email,
   phone,
-  password_hash,
   role,
   role_title,
   permissions,
@@ -1509,9 +1523,8 @@ insert into public.staff (
   'staff-master-admin',
   'المدير العام',
   'admin',
-  'admin@gmail.com',
+  'admin@auth.viola.local',
   '0599000000',
-  'admin123',
   'super_admin',
   'المدير العام',
   '["manage_products", "manage_categories", "manage_orders", "manage_customers", "manage_coupons", "view_analytics", "manage_settings", "manage_staff", "view_logs", "manage_inventory"]'::jsonb,
@@ -1521,10 +1534,19 @@ insert into public.staff (
 on conflict (id) do update
 set
   username = 'admin',
-  email = 'admin@gmail.com',
-  password_hash = 'admin123',
+  email = 'admin@auth.viola.local',
   status = 'active',
   permissions = '["manage_products", "manage_categories", "manage_orders", "manage_customers", "manage_coupons", "view_analytics", "manage_settings", "manage_staff", "view_logs", "manage_inventory"]'::jsonb;
+
+-- If the matching Supabase Auth user already exists, link it automatically.
+-- If it does not exist yet, create it from Supabase Dashboard and rerun this
+-- same master file; the update is intentionally safe when no user exists.
+update public.staff s
+set auth_user_id = u.id
+from auth.users u
+where s.username = 'admin'
+  and lower(u.email) = lower(s.email)
+  and (s.auth_user_id is null or s.auth_user_id <> u.id);
 
 -- 10.2 الإعدادات الافتراضية للمتجر
 insert into public.site_settings (
@@ -1547,7 +1569,69 @@ alter table public.orders add column if not exists fulfillment_method text not n
 alter table public.orders add column if not exists pickup_at timestamp;
 
 -- ==============================================================================
--- ✅ انتهى الإعداد الكامل لقاعدة البيانات
---    نظام الدخول الآن يعتمد على (اسم المستخدم + كلمة المرور) مباشرة من جدول staff
---    بيانات المدير العام الافتراضية: اسم المستخدم admin (أو admin@gmail.com) / كلمة المرور admin123
+-- Final security normalization: username-only Auth, never store passwords.
+grant usage on schema public to anon, authenticated, service_role;
+grant all on all tables in schema public to authenticated, service_role;
+grant select on public.categories, public.products, public.promotions, public.site_settings, public.coupons, public.reviews to anon;
+grant insert on public.orders, public.reviews, public.visits, public.subscribers to anon;
+grant usage, select on all sequences in schema public to anon, authenticated, service_role;
+drop function if exists public.verify_staff_credentials(text, text);
+alter table public.staff drop column if exists password_hash;
+create or replace function public.is_store_admin()
+returns boolean language sql stable security definer set search_path = public
+as $$ select exists (select 1 from public.staff where auth_user_id = auth.uid() and status = 'active'); $$;
+revoke all on function public.is_store_admin() from public;
+grant execute on function public.is_store_admin() to authenticated;
+
+do $$ declare p record; begin
+  for p in select policyname from pg_policies where schemaname = 'public' and tablename in
+    ('categories','products','promotions','site_settings','wallets','coupons','orders','invoices','customers','reviews','staff','audit_logs','inventory_batches','inventory_transactions','subscribers','visits')
+  loop execute format('drop policy if exists %I on public.%I', p.policyname, (select tablename from pg_policies where schemaname='public' and policyname=p.policyname limit 1)); end loop;
+end $$;
+
+create policy "public_read_categories" on public.categories for select to anon, authenticated using (is_visible = true);
+create policy "public_read_products" on public.products for select to anon, authenticated using (is_published = true);
+create policy "public_read_promotions" on public.promotions for select to anon, authenticated using (is_active = true);
+create policy "public_read_settings" on public.site_settings for select to anon, authenticated using (id = 'current');
+create policy "public_read_coupons" on public.coupons for select to anon, authenticated using (is_active = true);
+create policy "public_read_reviews" on public.reviews for select to anon, authenticated using (is_visible = true);
+create policy "public_create_reviews" on public.reviews for insert to anon, authenticated with check (is_visible = false);
+create policy "public_create_orders" on public.orders for insert to anon, authenticated with check (true);
+create policy "public_create_visits" on public.visits for insert to anon, authenticated with check (true);
+create policy "public_create_subscribers" on public.subscribers for insert to anon, authenticated with check (true);
+create policy "admin_all_categories" on public.categories for all to authenticated using (is_store_admin()) with check (is_store_admin());
+create policy "admin_all_products" on public.products for all to authenticated using (is_store_admin()) with check (is_store_admin());
+create policy "admin_all_promotions" on public.promotions for all to authenticated using (is_store_admin()) with check (is_store_admin());
+create policy "admin_all_settings" on public.site_settings for all to authenticated using (is_store_admin()) with check (is_store_admin());
+create policy "admin_all_wallets" on public.wallets for all to authenticated using (is_store_admin()) with check (is_store_admin());
+create policy "admin_all_coupons" on public.coupons for all to authenticated using (is_store_admin()) with check (is_store_admin());
+create policy "admin_all_orders" on public.orders for all to authenticated using (is_store_admin()) with check (is_store_admin());
+create policy "admin_all_invoices" on public.invoices for all to authenticated using (is_store_admin()) with check (is_store_admin());
+create policy "admin_all_customers" on public.customers for all to authenticated using (is_store_admin()) with check (is_store_admin());
+create policy "admin_all_reviews" on public.reviews for all to authenticated using (is_store_admin()) with check (is_store_admin());
+create policy "admin_all_staff" on public.staff for all to authenticated using (is_store_admin()) with check (is_store_admin());
+create policy "admin_all_logs" on public.audit_logs for all to authenticated using (is_store_admin()) with check (is_store_admin());
+create policy "admin_all_inventory_batches" on public.inventory_batches for all to authenticated using (is_store_admin()) with check (is_store_admin());
+create policy "admin_all_inventory_transactions" on public.inventory_transactions for all to authenticated using (is_store_admin()) with check (is_store_admin());
+create policy "admin_all_subscribers" on public.subscribers for all to authenticated using (is_store_admin()) with check (is_store_admin());
+create policy "admin_all_visits" on public.visits for all to authenticated using (is_store_admin()) with check (is_store_admin());
+
+drop policy if exists "allow_public_manage_store_images" on storage.objects;
+drop policy if exists "allow_dashboard_manage_payment_receipts" on storage.objects;
+drop policy if exists "allow_admin_manage_receipts" on storage.objects;
+drop policy if exists "public_view_product_images" on storage.objects;
+drop policy if exists "public_view_category_images" on storage.objects;
+drop policy if exists "public_view_payment_receipts" on storage.objects;
+drop policy if exists "allow_public_view_store_images" on storage.objects;
+drop policy if exists "allow_public_view_receipts" on storage.objects;
+drop policy if exists "admin_manage_store_images" on storage.objects;
+drop policy if exists "admin_manage_payment_receipts" on storage.objects;
+create policy "admin_manage_store_images" on storage.objects for all to authenticated
+  using (bucket_id in ('product-images','category-images') and public.is_store_admin())
+  with check (bucket_id in ('product-images','category-images') and public.is_store_admin());
+create policy "admin_manage_payment_receipts" on storage.objects for all to authenticated
+  using (bucket_id = 'payment-receipts' and public.is_store_admin())
+  with check (bucket_id = 'payment-receipts' and public.is_store_admin());
+
+-- ✅ انتهى الإعداد الآمن لقاعدة البيانات
 -- ==============================================================================

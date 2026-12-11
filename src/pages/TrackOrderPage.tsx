@@ -26,6 +26,7 @@ import { getRecentOrders, saveRecentOrder, type RecentOrderRef } from '../utils/
 import { BRAND } from '../utils/brand'
 import { PRODUCT_PLACEHOLDER } from '../utils/placeholder'
 import { formatPickupAt } from '../utils/pickupTime'
+import { formatStoreDateTime } from '../utils/dateTime'
 import ReviewModal from '../components/store/ReviewModal'
 
 interface Props {
@@ -148,7 +149,7 @@ export default function TrackOrderPage({ settings }: Props) {
           customer: found.customer,
           total: found.total,
           itemsCount: found.itemsCount || found.items?.length || 1,
-          date: new Date(found.createdAt).toLocaleDateString('ar-EG'),
+          date: formatStoreDateTime(found.createdAt),
         })
         setRecentOrders(getRecentOrders())
       }
@@ -369,18 +370,13 @@ export default function TrackOrderPage({ settings }: Props) {
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#855A6B] mt-1.5">
                     <span className="flex items-center gap-1">
                       <Calendar className="w-3.5 h-3.5 text-[#855A6B]" />
-                      {new Date(order.createdAt).toLocaleDateString('ar-EG', { dateStyle: 'long' })}
-                    </span>
-                    <span>•</span>
-                    <span className="flex items-center gap-1">
-                      <Clock className="w-3.5 h-3.5 text-[#855A6B]" />
-                      {new Date(order.createdAt).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })}
+                      {formatStoreDateTime(order.createdAt)}
                     </span>
                     {hasUpdatedAt && (
                       <>
                         <span>•</span>
                         <span className="text-[11px] text-[#855A6B]">
-                          آخر تحديث: {new Date(order.updatedAt!).toLocaleString('ar-EG', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                          آخر تحديث: {formatStoreDateTime(order.updatedAt!)}
                         </span>
                       </>
                     )}
@@ -693,7 +689,7 @@ export default function TrackOrderPage({ settings }: Props) {
                       <div className="flex items-center justify-between text-[11px]">
                         <span className="text-[#855A6B]">تاريخ الاعتماد:</span>
                         <span className="text-emerald-800 font-semibold">
-                          {new Date(order.paymentConfirmedAt).toLocaleString('ar-EG', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                          {formatStoreDateTime(order.paymentConfirmedAt)}
                         </span>
                       </div>
                     )}

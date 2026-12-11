@@ -21,6 +21,7 @@ import Modal from '../ui/Modal'
 import CustomDateRangeFilter, { isDateWithinFilter, type DateRangeValue } from '../ui/CustomDateRangeFilter'
 import { calculateInvoiceTotals, formatMoney, invoiceTypeLabel } from '../../utils/manualInvoice'
 import { formatWhatsAppNumber, normalizeWhatsAppNumber, whatsappLink } from '../../utils/whatsapp'
+import { formatStoreDateTime } from '../../utils/dateTime'
 
 interface Props {
   orders: Order[]
@@ -43,9 +44,7 @@ type CustomerRecord = {
 type CustomerFilter = 'all' | 'active_orders' | 'unpaid'
 
 function formatDate(value: string) {
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return '—'
-  return date.toLocaleDateString('ar-EG', { year: 'numeric', month: 'short', day: 'numeric' })
+  return formatStoreDateTime(value)
 }
 
 function customerKey(name: string, phone?: string) {

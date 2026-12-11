@@ -24,6 +24,7 @@ import {
 import Modal from '../ui/Modal'
 import type { Order, PaymentMethod, SiteSettings } from '../../types'
 import { isOrderPaid } from '../../utils/commerce'
+import { formatStoreDateTime } from '../../utils/dateTime'
 
 interface Props {
   url: string
@@ -385,7 +386,7 @@ export default function PaymentReceiptModal({
                 <span>تاريخ وتوقيت الطلب:</span>
                 <span className="flex items-center gap-1">
                   <Clock className="w-3 h-3 text-[#855A6B]" />
-                  {new Date(order.createdAt).toLocaleString('ar-EG', { dateStyle: 'short', timeStyle: 'short' })}
+                  {formatStoreDateTime(order.createdAt)}
                 </span>
               </div>
             </div>
