@@ -1146,7 +1146,7 @@ export default function AdminProducts({
                           required
                           value={draft.name}
                           onChange={e => setDraft(d => ({ ...d, name: e.target.value }))}
-                          placeholder="مثلاً: بوكس هدية فاخر مع شوكولاتة وباقة ورد"
+                          placeholder="مثلاً: سيروم ترطيب وإشراقة للبشرة"
                           className="w-full bg-[#FBF5F6] border border-[#EED5DF] rounded-xl px-3 py-2.5 text-sm text-[#4F1B30] outline-none focus:border-[#B2456E] focus:bg-white transition-all"
                         />
                       </div>
@@ -1275,7 +1275,7 @@ export default function AdminProducts({
                         rows={4}
                         value={draft.description}
                         onChange={e => setDraft(d => ({ ...d, description: e.target.value }))}
-                        placeholder="تفاصيل الهدية، محتويات الباكيج، المقاس، وملاحظات التغليف..."
+                        placeholder="فوائد المنتج، المكونات، طريقة الاستخدام، والحجم..."
                         className="w-full bg-[#FBF5F6] border border-[#EED5DF] rounded-xl px-3 py-2.5 text-sm text-[#4F1B30] outline-none focus:border-[#B2456E] focus:bg-white transition-all resize-none"
                       />
                     </div>
@@ -1489,7 +1489,7 @@ export default function AdminProducts({
                                 addOption(newOptionName)
                               }
                             }}
-                            placeholder="اكتب اسم خاصية جديدة (مثال: نكهة الشوكولاتة، نوع العطر)..."
+                            placeholder="اكتب اسم خاصية جديدة (مثال: نوع البشرة، حجم العبوة)..."
                             className="flex-1 bg-white border border-[#EED5DF] rounded-xl px-3.5 py-2 text-xs text-[#4F1B30] outline-none focus:border-[#B2456E] transition-all"
                           />
                           <button

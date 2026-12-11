@@ -34,9 +34,9 @@ export interface OfflineStatusSnapshot {
   queue: OfflineQueueItem[]
 }
 
-const QUEUE_KEY = 'borno_offline_queue_v1'
-const CACHE_PREFIX = 'borno_offline_cache_v1:'
-const LAST_SYNC_KEY = 'borno_offline_last_sync_v1'
+const QUEUE_KEY = 'viola_offline_queue_v1'
+const CACHE_PREFIX = 'viola_offline_cache_v1:'
+const LAST_SYNC_KEY = 'viola_offline_last_sync_v1'
 
 let currentOnline = typeof navigator !== 'undefined' ? navigator.onLine : true
 let isSyncing = false

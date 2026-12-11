@@ -55,7 +55,7 @@ export interface ParsedBackupPreview {
   tables: { table: string; label: string; rows: unknown[] }[]
 }
 
-const BACKUP_HISTORY_KEY = 'borno_backup_history_v1'
+const BACKUP_HISTORY_KEY = 'viola_backup_history_v1'
 const MAX_HISTORY_ENTRIES = 25
 const PAGE_SIZE = 1000
 
@@ -101,14 +101,14 @@ export async function initializeStoreData(): Promise<{ success?: boolean; [key: 
 export function clearStoreCaches(): void {
   try {
     ;[
-      'borno_offline_queue_v1',
-      'borno_offline_last_sync_v1',
-      'borno_batches_v1',
-      'borno_inventory_transactions_v1',
-      'borno_real_visits_v1',
+      'viola_offline_queue_v1',
+      'viola_offline_last_sync_v1',
+      'viola_batches_v1',
+      'viola_inventory_transactions_v1',
+      'viola_real_visits_v1',
     ].forEach(key => localStorage.removeItem(key))
     Object.keys(localStorage)
-      .filter(key => key.startsWith('borno_offline_cache_v1:'))
+      .filter(key => key.startsWith('viola_offline_cache_v1:'))
       .forEach(key => localStorage.removeItem(key))
   } catch {}
 }
@@ -200,7 +200,7 @@ export async function runFullBackup(
 
   const totalRows = progress.reduce((sum, p) => sum + p.rows, 0)
   const nowIso = new Date().toISOString()
-  const fileName = `borno-backup-${nowIso.slice(0, 10)}_${nowIso.slice(11, 16).replace(':', '-')}.json`
+  const fileName = `viola-backup-${nowIso.slice(0, 10)}_${nowIso.slice(11, 16).replace(':', '-')}.json`
 
   backup['_meta'] = [
     {

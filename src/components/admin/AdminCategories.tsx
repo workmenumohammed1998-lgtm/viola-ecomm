@@ -350,7 +350,7 @@ export default function AdminCategories({ categories, products, user, onAdd, onU
                     required
                     value={draft.name}
                     onChange={e => setDraft(d => ({ ...d, name: e.target.value }))}
-                    placeholder="مثلاً: هدايا، ألعاب، باكيجات وتغليف"
+                    placeholder="مثلاً: العناية بالبشرة، العناية بالشعر، العطور"
                     className="w-full bg-[#FBF5F6] border border-[#EED5DF] rounded-xl px-3.5 py-2.5 text-xs text-[#4F1B30] outline-none focus:border-[#B2456E] focus:bg-white transition-all"
                   />
                 </div>
@@ -362,7 +362,7 @@ export default function AdminCategories({ categories, products, user, onAdd, onU
                   <input
                     value={draft.slug}
                     onChange={e => setDraft(d => ({ ...d, slug: e.target.value }))}
-                    placeholder="gifts-packages"
+                    placeholder="skin-care"
                     dir="ltr"
                     className="w-full bg-[#FBF5F6] border border-[#EED5DF] rounded-xl px-3.5 py-2.5 text-xs text-[#4F1B30] outline-none focus:border-[#B2456E] focus:bg-white transition-all text-left"
                   />
@@ -523,7 +523,7 @@ export default function AdminCategories({ categories, products, user, onAdd, onU
                   rows={2}
                   value={draft.description}
                   onChange={e => setDraft(d => ({ ...d, description: e.target.value }))}
-                  placeholder="مجموعة مختارة من التصاميم..."
+                  placeholder="مجموعة مختارة من منتجات العناية والجمال..."
                   className="w-full bg-[#FBF5F6] border border-[#EED5DF] rounded-xl px-3.5 py-2.5 text-xs text-[#4F1B30] outline-none focus:border-[#B2456E] focus:bg-white transition-all resize-none"
                 />
               </div>

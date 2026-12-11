@@ -671,7 +671,7 @@ export default function AdminSettings({
       return
     }
     try {
-      const directoryHandle = await window.showDirectoryPicker({ id: 'borno-backups', mode: 'readwrite' })
+      const directoryHandle = await window.showDirectoryPicker({ id: 'viola-backups', mode: 'readwrite' })
       setBackupDirectoryHandle(directoryHandle)
       notify('تم اختيار مجلد النسخ الاحتياطية. ستُحفظ النسخ القادمة داخله.')
     } catch (error: any) {
@@ -1042,7 +1042,7 @@ export default function AdminSettings({
                   type="email"
                   value={draft.email}
                   onChange={e => field('email', e.target.value)}
-                  placeholder="info@alborno-gifts.ps"
+                  placeholder="info@viola.ps"
                   dir="ltr"
                   className="w-full bg-[#FBF5F6] border border-[#EED5DF] rounded-xl px-3.5 py-2.5 text-xs text-[#4F1B30] outline-none focus:border-[#B2456E] focus:bg-white transition-all text-left"
                 />

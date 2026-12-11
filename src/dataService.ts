@@ -461,8 +461,8 @@ const productPayload = (p: any) => ({
   updated_at: new Date().toISOString()
 })
 
-const BATCHES_KEY = 'alborno_inventory_batches'
-const TRANSACTIONS_KEY = 'alborno_inventory_transactions'
+const BATCHES_KEY = 'viola_inventory_batches'
+const TRANSACTIONS_KEY = 'viola_inventory_transactions'
 
 export const subscribeToInventoryBatches = (onSuccess: (x: any[]) => void) => {
   void fetchAllRows<any>('inventory_batches', '?select=id,product_id,product_name,variant_id,variant_title,batch_number,quantity_received,quantity_remaining,unit_cost,supplier_name,notes,received_at,created_at&order=received_at.desc')

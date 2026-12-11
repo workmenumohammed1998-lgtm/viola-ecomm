@@ -28,7 +28,6 @@ export function resolveStoreName(value?: string | null): string {
     value.includes('MZ') ||
     value.includes('إلكترونيات') ||
     value.includes('فيولا') ||
-    value.includes('Borno') ||
     value.includes('للهدايا')
   ) {
     return BRAND.fullName

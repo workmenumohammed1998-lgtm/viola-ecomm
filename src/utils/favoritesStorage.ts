@@ -1,4 +1,4 @@
-const FAVORITES_STORAGE_KEY = 'al_borno_favorites_v1'
+const FAVORITES_STORAGE_KEY = 'viola_favorites_v1'
 const FAVORITES_STORAGE_VERSION = 1
 const MAX_STORED_FAVORITES = 200
 

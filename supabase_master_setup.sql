@@ -1568,7 +1568,7 @@ insert into public.site_settings (
   'البورنو للهدايا والتغليف الفاخر',
   'متجر البورنو - وجهتكم الأولى لأفخم الهدايا والتوزيعات والتغليف الراقي لكافة مناسباتكم',
   '+970599000000',
-  'info@alborno-gifts.ps',
+  'info@viola.ps',
   'فلسطين - قطاع غزة'
 )
 on conflict (id) do nothing;

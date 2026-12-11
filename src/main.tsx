@@ -16,6 +16,11 @@ if ('serviceWorker' in navigator) {
       navigator.serviceWorker
         .register('/sw.js')
         .then(registration => {
+          // Ask the browser to check for the latest worker on every app start.
+          // This helps production clients leave an older cached asset set after
+          // a deployment with new Vite chunk hashes.
+          void registration.update()
+
           // Listen for new service worker updates
           registration.addEventListener('updatefound', () => {
             const installingWorker = registration.installing
@@ -47,10 +52,7 @@ if ('serviceWorker' in navigator) {
     void navigator.serviceWorker.getRegistrations().then(registrations => {
       registrations.forEach(reg => void reg.unregister())
     })
-    void caches.keys().then(keys => {
-      keys
-        .filter(key => key.startsWith('alhuda-') || key.startsWith('mz-'))
-        .forEach(key => void caches.delete(key))
-    })
+    // Local development should not retain stale PWA caches from older builds.
+    void caches.keys().then(keys => keys.forEach(key => void caches.delete(key)))
   }
 }

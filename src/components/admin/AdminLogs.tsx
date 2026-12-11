@@ -87,7 +87,7 @@ export default function AdminLogs({ currentUser, notify }: Props) {
 
       const link = document.createElement('a')
       link.href = encodeURI(csv)
-      link.download = `borno_audit_logs_${Date.now()}.csv`
+      link.download = `viola_audit_logs_${Date.now()}.csv`
       document.body.appendChild(link)
       link.click()
       document.body.removeChild(link)

@@ -120,7 +120,7 @@ export default function AdminAnalytics({ notify }: Props) {
       const encodedUri = encodeURI(csvContent)
       const link = document.createElement('a')
       link.setAttribute('href', encodedUri)
-      link.setAttribute('download', `borno_real_analytics_${timeRange}_${Date.now()}.csv`)
+      link.setAttribute('download', `viola_real_analytics_${timeRange}_${Date.now()}.csv`)
       document.body.appendChild(link)
       link.click()
       document.body.removeChild(link)

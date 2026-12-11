@@ -15,7 +15,7 @@ function shortName(src: string, label?: string, file?: File | null): string {
   if (file?.name) return file.name
   try {
     const value = decodeURIComponent(new URL(src, window.location.origin).pathname.split('/').pop() || '')
-    if (value && value !== 'borno-logo.jpg') return value
+    if (value && value !== 'viola-logo.jpg') return value
   } catch { }
   return label || 'صورة'
 }

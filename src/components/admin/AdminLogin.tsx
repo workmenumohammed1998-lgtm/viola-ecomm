@@ -18,7 +18,7 @@ import { useAuth } from '../../hooks/useAuth'
 import { persistSupabaseSession } from '../../supabase'
 import type { AdminUser } from '../../types'
 
-const SAVED_CREDENTIALS_KEY = 'borno_saved_admin_credentials'
+const SAVED_CREDENTIALS_KEY = 'viola_saved_admin_credentials'
 const PERSISTENT_SESSION_KEY = 'mock-admin-session'
 const REMEMBER_ME_TTL_MS = 7 * 24 * 60 * 60 * 1000 // 7 days
 

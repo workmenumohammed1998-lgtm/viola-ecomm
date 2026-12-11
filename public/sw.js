@@ -1,6 +1,6 @@
 // Bump this whenever the manifest or install assets change so deployed clients
 // do not keep an old installability definition indefinitely.
-const CACHE_NAME = 'viola-pwa-v1'
+const CACHE_NAME = 'viola-pwa-v2'
 
 // Critical assets to pre-cache on install for instant offline loading
 const PRECACHE_ASSETS = [
@@ -9,7 +9,7 @@ const PRECACHE_ASSETS = [
   '/manifest-admin.webmanifest',
   '/viola-icon.svg',
   '/viola-logo.svg',
-  '/icon.svg',
+  '/viola-icon.svg',
   '/icon-192.png',
   '/icon-512.png',
   '/favicon.png',
@@ -173,14 +173,12 @@ self.addEventListener('fetch', event => {
     return
   }
 
-  // ── 3. Static Assets (JS, CSS, Images): Cache First with Network Fallback ──
+  // ── 3. Static Assets: Network First with cache fallback ────────────────────
+  // Hashed Vite chunks must always be checked on the network first. Returning
+  // an old chunk from Cache First can leave an old index.html referencing files
+  // that no longer exist after a deployment.
   event.respondWith(
-    caches.match(event.request).then(cachedResponse => {
-      if (cachedResponse) {
-        return cachedResponse
-      }
-
-      return fetch(event.request)
+    fetch(event.request)
         .then(networkResponse => {
           if (!networkResponse || networkResponse.status !== 200 || networkResponse.type !== 'basic') {
             return networkResponse
@@ -193,13 +191,15 @@ self.addEventListener('fetch', event => {
 
           return networkResponse
         })
-        .catch(() => {
+        .catch(async () => {
+          const cachedResponse = await caches.match(event.request)
+          if (cachedResponse) return cachedResponse
+
           // Never return undefined from respondWith — return a 404 or empty response
           if (event.request.destination === 'image') {
             return new Response('', { status: 404, statusText: 'Image unavailable offline' })
           }
           return new Response('', { status: 503, statusText: 'Service Unavailable' })
         })
-    })
   )
 })
