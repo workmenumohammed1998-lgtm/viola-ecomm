@@ -173,11 +173,9 @@ export async function uploadCategoryImage(file: File, _session?: string) {
   }
 }
 export async function uploadPaymentReceipt(file: File) {
-  try {
-    return await uploadToSupabaseStorage(file, 'payment-receipts', 'receipts')
-  } catch {
-    return await uploadToSupabaseStorage(file, 'product-images', 'receipts')
-  }
+  // Payment receipts belong only in the dedicated bucket. Falling back to
+  // product-images causes a second request and is rejected by its RLS policy.
+  return uploadToSupabaseStorage(file, 'payment-receipts', 'receipts')
 }
 function normalizeSiteSettings(rawData: any, fallback: SiteSettings = settings): SiteSettings {
   const merged = rawData ? { ...fallback, ...rawData } : { ...fallback }

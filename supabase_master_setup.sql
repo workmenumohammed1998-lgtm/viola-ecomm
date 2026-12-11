@@ -338,6 +338,18 @@ create table if not exists public.visits (
   created_at timestamptz not null default now()
 );
 
+-- Compatibility for deployed databases created before the analytics payload
+-- was expanded. The storefront sends these fields when recording visits.
+alter table public.visits add column if not exists path text;
+alter table public.visits add column if not exists device text;
+alter table public.visits add column if not exists os text;
+alter table public.visits add column if not exists browser text;
+alter table public.visits add column if not exists source text;
+alter table public.visits add column if not exists city text;
+update public.visits set path = coalesce(path, page, '/') where path is null;
+alter table public.visits alter column path set default '/';
+alter table public.visits alter column device set default 'mobile';
+
 -- 4.13 جدول دفعات التوريد (Inventory Batches)
 create table if not exists public.inventory_batches (
   id text primary key default gen_random_uuid()::text,

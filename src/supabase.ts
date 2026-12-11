@@ -167,6 +167,10 @@ export async function supabaseFetch<T>(table: string, query = ''): Promise<T[]> 
 }
 
 export async function supabaseGetCurrentUser(): Promise<{ id: string; email?: string } | null> {
+  // Anonymous storefront visitors do not have an Auth session. Avoid sending
+  // an /auth/v1/user request with only the publishable key, which produces a
+  // noisy 401 in production even though the visitor is allowed to shop.
+  if (!readSessionValue(ACCESS_TOKEN_KEY) && !readSessionValue(REFRESH_TOKEN_KEY)) return null
   const response = await authorizedFetch(`${url}/auth/v1/user`)
   if (response.status === 401 || response.status === 403) return null
   if (!response.ok) throw new Error(`Supabase auth user failed (${response.status})`)
