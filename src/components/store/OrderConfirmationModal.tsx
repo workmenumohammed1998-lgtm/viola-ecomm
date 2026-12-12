@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { CheckCircle2, MessageCircle, X, Copy, Check, Sparkles, ShoppingBag, Truck, MapPin, CreditCard, ChevronDown, ChevronUp } from 'lucide-react'
+import { CheckCircle2, MessageCircle, X, Copy, Check, Sparkles, ShoppingBag, Truck, MapPin, CreditCard, ChevronDown, ChevronUp, RefreshCw } from 'lucide-react'
 import Modal from '../ui/Modal'
 import { BRAND } from '../../utils/brand'
 import type { Order } from '../../types'
@@ -13,6 +13,7 @@ interface Props {
   hasReceipt?: boolean
   whatsappNumber?: string
   storeName?: string
+  onRefreshOrder?: (orderId: string, phone?: string) => Promise<Order | null>
   onClose: () => void
 }
 
@@ -22,15 +23,20 @@ export default function OrderConfirmationModal({
   hasReceipt = false,
   whatsappNumber = '',
   storeName = BRAND.fullName,
+  onRefreshOrder,
   onClose,
 }: Props) {
   const [copied, setCopied] = useState(false)
   const [showItems, setShowItems] = useState(false)
+  const [currentOrder, setCurrentOrder] = useState<Order | null>(order || null)
+  const [refreshing, setRefreshing] = useState(false)
+  const [refreshMessage, setRefreshMessage] = useState('')
   const navigate = useNavigate()
+  useEffect(() => { setCurrentOrder(order || null) }, [order])
   const normalizedWhatsApp = whatsappNumber.replace(/[^0-9]/g, '')
   const displayId = orderId.slice(0, 8).toUpperCase()
-  const orderStatus = order?.status || 'جديد'
-  const paymentStatus = order?.paymentStatus || 'pending'
+  const orderStatus = currentOrder?.status || 'جديد'
+  const paymentStatus = currentOrder?.paymentStatus || 'pending'
   const isCancelled = orderStatus === 'ملغي'
   const statusStep = isCancelled
     ? -1
@@ -43,6 +49,26 @@ export default function OrderConfirmationModal({
           : 0
   const orderStatusLabel = isCancelled ? 'الطلب ملغي' : orderStatus === 'جديد' ? 'تم استلام الطلب' : orderStatus
   const paymentStatusLabel = paymentStatus === 'paid' ? 'تم اعتماد الدفع' : paymentStatus === 'cancelled' ? 'الدفع ملغي' : hasReceipt ? 'إشعار الدفع بانتظار المراجعة' : 'الدفع بانتظار التأكيد'
+
+  async function refreshOrderStatus() {
+    if (!onRefreshOrder || refreshing) return
+    setRefreshing(true)
+    setRefreshMessage('')
+    try {
+      const updated = await onRefreshOrder(orderId, currentOrder?.phone || order?.phone)
+      if (updated) {
+        setCurrentOrder(updated)
+        setRefreshMessage('تم تحديث حالة الطلب')
+      } else {
+        setRefreshMessage('لا يوجد تحديث جديد حالياً')
+      }
+    } catch {
+      setRefreshMessage('تعذر التحديث، تحقق من الاتصال وحاول مرة أخرى')
+    } finally {
+      setRefreshing(false)
+      window.setTimeout(() => setRefreshMessage(''), 3000)
+    }
+  }
 
   function openWhatsApp() {
     if (!normalizedWhatsApp) return
@@ -169,6 +195,20 @@ export default function OrderConfirmationModal({
             </div>
           </div>
           {isCancelled && <div className="mt-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-[11px] font-bold p-2.5 text-center">تم إلغاء هذا الطلب وإرجاع مخزونه.</div>}
+          {onRefreshOrder && (
+            <div className="mt-3 pt-3 border-t border-[#EED5DF]/70">
+              <button
+                type="button"
+                onClick={refreshOrderStatus}
+                disabled={refreshing}
+                className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-[#EED5DF] bg-white px-3 py-2 text-[11px] font-bold text-[#B2456E] hover:bg-[#F7E3EA] transition-colors disabled:opacity-60 disabled:cursor-wait"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+                <span>{refreshing ? 'جارٍ تحديث الحالة...' : 'تحديث حالة الطلب'}</span>
+              </button>
+              {refreshMessage && <p className="text-[10px] text-[#855A6B] text-center m-0 mt-2">{refreshMessage}</p>}
+            </div>
+          )}
         </div>
 
         {/* Current payment status */}
@@ -186,7 +226,7 @@ export default function OrderConfirmationModal({
         )}
 
         {/* Order Details Accordion (if order provided) */}
-        {order && order.items && order.items.length > 0 && (
+        {currentOrder && currentOrder.items && currentOrder.items.length > 0 && (
           <div className="rounded-2xl border border-[#EED5DF] bg-white overflow-hidden text-right shadow-2xs">
             <button
               type="button"
@@ -195,10 +235,10 @@ export default function OrderConfirmationModal({
             >
               <div className="flex items-center gap-2">
                 <ShoppingBag className="w-4 h-4 text-[#B2456E]" />
-                <span>ملخص محتويات الطلب ({order.items.length} منتجات)</span>
+                <span>ملخص محتويات الطلب ({currentOrder.items.length} منتجات)</span>
               </div>
               <div className="flex items-center gap-2 text-[#855A6B]">
-                <span className="font-mono text-[#B2456E] font-bold">{order.total} ₪</span>
+                <span className="font-mono text-[#B2456E] font-bold">{currentOrder.total} ₪</span>
                 {showItems ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
               </div>
             </button>
@@ -206,7 +246,7 @@ export default function OrderConfirmationModal({
             {showItems && (
               <div className="p-3.5 border-t border-[#EED5DF] space-y-2.5 bg-white">
                 <div className="divide-y divide-[#EED5DF]/60 max-h-48 overflow-y-auto">
-                  {order.items.map((item, idx) => (
+                  {currentOrder.items.map((item, idx) => (
                     <div key={idx} className="py-2 flex items-center gap-3">
                       <img
                         src={item.image || PRODUCT_PLACEHOLDER}
@@ -236,11 +276,11 @@ export default function OrderConfirmationModal({
                 <div className="pt-2 border-t border-[#EED5DF]/60 grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] text-[#855A6B]">
                   <div className="flex items-center gap-1.5">
                     <MapPin className="w-3.5 h-3.5 text-[#B2456E] shrink-0" />
-                  <span className="truncate">{order.fulfillmentMethod === 'pickup' ? `الاستلام من المعرض${order.pickupAt ? `: ${order.pickupAt.split('T')[0]} — ${getPickupTimeRange(order.pickupAt.split('T')[1])}` : ''}` : `التوصيل إلى: ${order.city} - ${order.address}`}</span>
+                  <span className="truncate">{currentOrder.fulfillmentMethod === 'pickup' ? `الاستلام من المعرض${currentOrder.pickupAt ? `: ${currentOrder.pickupAt.split('T')[0]} — ${getPickupTimeRange(currentOrder.pickupAt.split('T')[1])}` : ''}` : `التوصيل إلى: ${currentOrder.city} - ${currentOrder.address}`}</span>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <CreditCard className="w-3.5 h-3.5 text-[#B2456E] shrink-0" />
-                    <span>الدفع: {order.paymentMethodLabel || 'عند الاستلام'}</span>
+                    <span>الدفع: {currentOrder.paymentMethodLabel || 'عند الاستلام'}</span>
                   </div>
                 </div>
               </div>

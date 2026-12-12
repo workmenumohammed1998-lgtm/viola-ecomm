@@ -717,7 +717,7 @@ export default function Navbar({
           role="presentation"
         >
           <aside
-            className="absolute top-0 left-0 h-full w-full max-w-md bg-[#FBF5F6] border-r border-[#EED5DF] shadow-2xl flex flex-col cart-drawer-enter"
+            className="absolute bottom-0 right-0 h-[min(88vh,700px)] max-h-[90vh] w-full max-w-none rounded-t-3xl border-t border-[#EED5DF] bg-[#FBF5F6] shadow-2xl flex flex-col cart-sheet-enter sm:top-0 sm:bottom-auto sm:h-full sm:max-h-none sm:max-w-md sm:rounded-none sm:rounded-l-3xl sm:border-t-0 sm:border-r-0 sm:border-l"
             onClick={e => e.stopPropagation()}
             role="dialog"
             aria-modal="true"
@@ -807,6 +807,9 @@ export default function Navbar({
                         <h5 className="text-sm font-bold text-[#4F1B30] truncate m-0 mb-1">
                           {item.name}
                         </h5>
+                        {item.selectedVariant?.title && (
+                          <span className="text-[10px] text-[#855A6B] block mb-1">الخيار: {item.selectedVariant.title}</span>
+                        )}
                         <div className="flex items-center justify-between mt-2 gap-2">
                           {(() => {
                             const onSale = item.selectedVariant
@@ -817,6 +820,9 @@ export default function Navbar({
                               <div className="flex items-baseline gap-1.5" dir="ltr">
                                 <span className="text-sm font-bold text-[#B2456E] font-latin">
                                   {formatPrice(effectivePrice * item.quantity)}
+                                </span>
+                                <span className="text-[10px] text-[#855A6B] font-latin">
+                                  ({formatPrice(effectivePrice)} / قطعة)
                                 </span>
                                 {onSale && (
                                   <span className="text-[11px] text-[#855A6B] line-through font-latin">

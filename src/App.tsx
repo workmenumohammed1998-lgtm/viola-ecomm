@@ -54,7 +54,8 @@ import {
   deleteInventoryTransaction,
   subscribeToInventoryTransactions,
   seedInitialDatabase,
-  clearAllData
+  clearAllData,
+  fetchOrderForTracking,
 } from './dataService'
 
 import { subscribeToSiteSettings, updateSiteSettings, patchSiteSettings, signOutAdmin, observeAdminAuth, ADMIN_EMAIL } from './dataService'
@@ -1884,6 +1885,7 @@ export default function App() {
             hasReceipt={orderConfirmation.hasReceipt}
             whatsappNumber={settings.whatsappNumber}
             storeName={settings.storeName}
+            onRefreshOrder={fetchOrderForTracking}
             onClose={() => setOrderConfirmation(null)}
           />
         )}

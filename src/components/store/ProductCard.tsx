@@ -2,7 +2,7 @@ import { memo, useMemo, useState } from 'react'
 import { Eye, ShoppingCart, Check, Heart, Layers, Sparkles } from 'lucide-react'
 import type { CartItem, Product } from '../../types'
 import { useCurrency } from '../../context/CurrencyContext'
-import { isProductOnSale, getEffectiveProductPrice } from '../../utils/commerce'
+import { getEffectiveProductPrice } from '../../utils/commerce'
 import { PRODUCT_PLACEHOLDER } from '../../utils/placeholder'
 
 interface Props {
@@ -28,9 +28,25 @@ function ProductCard({
   const [justAdded, setJustAdded] = useState(false)
   const { formatPrice } = useCurrency()
 
-  const onSale = isProductOnSale(product)
   const effectivePrice = getEffectiveProductPrice(product)
   const hasVariants = Boolean(product.hasVariants && product.variants && product.variants.length > 0)
+  const variantPrices = hasVariants
+    ? product.variants!.map(variant => {
+        const price = Number(variant.price) || 0
+        const salePrice = Number(variant.salePrice) || 0
+        return {
+          price,
+          effectivePrice: salePrice > 0 && salePrice < price ? salePrice : price,
+        }
+      })
+    : []
+  const displayPrice = hasVariants
+    ? Math.min(...variantPrices.map(item => item.effectivePrice))
+    : effectivePrice
+  const displayBasePrice = hasVariants
+    ? Math.min(...variantPrices.map(item => item.price))
+    : product.price
+  const displayOnSale = displayPrice < displayBasePrice
 
   const totalStock = hasVariants
     ? product.variants!.reduce((acc, v) => acc + (typeof v.stockQuantity === 'number' ? v.stockQuantity : 0), 0)
@@ -51,9 +67,12 @@ function ProductCard({
   }, [product.images])
   const isLogoFallback = !mainImage
 
-  const discountPercent = onSale && product.price > 0
-    ? Math.round(((product.price - effectivePrice) / product.price) * 100)
+  const discountPercent = displayOnSale && displayBasePrice > 0
+    ? Math.round(((displayBasePrice - displayPrice) / displayBasePrice) * 100)
     : 0
+  const priceLabel = hasVariants ? 'يبدأ من' : ''
+  const variantLabel = hasVariants ? `${product.variants!.length} خيارات` : ''
+  const lowStock = isCurrentlyInStock && totalStock <= 5
 
   function handleAdd(e: React.MouseEvent) {
     e.stopPropagation()
@@ -93,7 +112,7 @@ function ProductCard({
 
         {/* Discount / Featured Badges (Pill #DF7396 / Gold) */}
         <div className="absolute top-2.5 right-2.5 flex flex-col items-end gap-1.5 z-10">
-          {onSale && discountPercent > 0 && (
+          {displayOnSale && discountPercent > 0 && (
             <span className="rounded-full bg-[#DF7396] text-white text-[10px] font-bold px-2.5 py-0.5 shadow-sm font-latin">
               -{discountPercent}%
             </span>
@@ -158,14 +177,30 @@ function ProductCard({
           {product.name}
         </h3>
 
+        {(variantLabel || lowStock) && (
+          <div className="flex items-center justify-center gap-1.5 flex-wrap mb-2">
+            {variantLabel && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#F7E3EA] border border-[#EED5DF] px-2 py-0.5 text-[10px] font-bold text-[#B2456E]">
+                <Layers className="w-2.5 h-2.5" />{variantLabel}
+              </span>
+            )}
+            {lowStock && (
+              <span className="rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10px] font-bold text-amber-700">
+                متبقي {totalStock}
+              </span>
+            )}
+          </div>
+        )}
+
         {/* Price in Montserrat Bold #B2456E */}
         <div className="mt-auto mb-2.5 flex items-baseline justify-center gap-2 flex-wrap" dir="ltr">
+          {priceLabel && <span className="text-[10px] text-[#855A6B] font-bold">{priceLabel}</span>}
           <span className="text-base sm:text-lg font-bold text-[#B2456E] font-latin">
-            {formatPrice(effectivePrice)}
+            {formatPrice(displayPrice)}
           </span>
-          {onSale && (
+          {displayOnSale && (
             <span className="text-xs text-[#855A6B] line-through font-latin">
-              {formatPrice(product.price)}
+              {formatPrice(displayBasePrice)}
             </span>
           )}
         </div>

@@ -443,7 +443,7 @@ export default function ProductModal({
             </div>
           </div>
 
-          <div className="mt-auto pt-3 border-t border-[#EED5DF] flex items-center gap-2.5">
+          <div className="sticky bottom-0 z-20 -mx-4 sm:-mx-6 mt-auto px-4 sm:px-6 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-[#EED5DF] bg-white/95 backdrop-blur-md shadow-[0_-8px_24px_rgba(79,27,48,0.08)] flex items-center gap-2.5 lg:static lg:mx-0 lg:px-0 lg:pb-0 lg:bg-transparent lg:backdrop-blur-none lg:shadow-none">
             {onToggleFavorite && (
               <button
                 type="button"

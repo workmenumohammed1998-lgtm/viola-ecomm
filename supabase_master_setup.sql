@@ -130,6 +130,8 @@ create table if not exists public.orders (
 
 alter table public.orders
   add column if not exists is_archived boolean not null default false;
+alter table public.orders
+  add column if not exists payment_receipt_url text;
 create index if not exists idx_orders_archived_created on public.orders(is_archived, created_at desc);
 
 -- 4.4 جدول الفواتير (Invoices)

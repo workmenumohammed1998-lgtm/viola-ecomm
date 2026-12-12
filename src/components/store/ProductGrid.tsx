@@ -252,6 +252,9 @@ export default function ProductGrid({
             <h2 className="text-xl sm:text-3xl lg:text-4xl font-extrabold text-[#4F1B30] m-0 tracking-tight">
               {heading}
             </h2>
+            <p className="md:hidden text-[11px] text-[#855A6B] font-medium mt-1.5 mb-0 leading-relaxed">
+              {subheading}
+            </p>
           </div>
 
           {featured && (

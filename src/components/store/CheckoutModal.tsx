@@ -290,7 +290,9 @@ export default function CheckoutModal({
         uploadedReceiptUrl = await uploadPaymentReceipt(receiptFile)
       } catch (err) {
         console.warn('Failed to upload receipt', err)
-        // If upload fails, continue with order and notify user
+        setFormError('تعذر رفع صورة إشعار الدفع. لم يتم إرسال الطلب؛ تحقق من الاتصال وحاول رفع الصورة مرة أخرى.')
+        setSaving(false)
+        return
       }
     }
 

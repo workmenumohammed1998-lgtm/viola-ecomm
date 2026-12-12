@@ -229,7 +229,10 @@ export async function uploadToSupabaseStorage(file: File, bucket: string, folder
       Authorization: `Bearer ${accessToken}`,
       'Content-Type': optimizedFile.type || 'application/octet-stream',
       'Cache-Control': 'public, max-age=31536000, immutable',
-      'x-upsert': 'true',
+      // Receipt paths are unique, so do not request upsert. Upsert can make
+      // Storage evaluate update/select policies that storefront guests do not
+      // need and should not have.
+      'x-upsert': 'false',
     },
     body: optimizedFile,
   })

@@ -468,6 +468,11 @@ img {
   to   { transform: translateX(0); }
 }
 
+@keyframes slideInUp {
+  from { transform: translateY(100%); }
+  to   { transform: translateY(0); }
+}
+
 @keyframes floatY {
   0%, 100% { transform: translateY(0); }
   50%      { transform: translateY(-12px); }
@@ -501,6 +506,16 @@ img {
 
 .cart-drawer-enter {
   animation: slideInLeft 0.3s cubic-bezier(.22,.61,.36,1) both;
+}
+
+.cart-sheet-enter {
+  animation: slideInUp 0.3s cubic-bezier(.22,.61,.36,1) both;
+}
+
+@media (min-width: 640px) {
+  .cart-sheet-enter {
+    animation: slideInRight 0.3s cubic-bezier(.22,.61,.36,1) both;
+  }
 }
 
 .animate-float { animation: floatY 6s ease-in-out infinite; }

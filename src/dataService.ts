@@ -434,8 +434,28 @@ export const normalizeInvoice = (row: any) => {
 // intentionally excluded from the admin/application flow.
 export const subscribeToInvoices = (onSuccess: (x: any[]) => void, onError?: (e: Error) => void) => { if (typeof navigator !== 'undefined' && navigator.onLine === false) return () => {}; void fetchAllRows<any>('invoices', '?select=id,invoice_number,order_id,customer_name,customer_phone,customer_email,customer_address,items,subtotal,discount,total,status,payment_method,notes,issued_at,created_at,updated_at,type,delivery_address,extra_discount,signature&order_id=not.is.null&order=created_at.desc').then(data => onSuccess(data.map(normalizeInvoice))).catch(e => { onError?.(e) }); return () => {} }
 export const subscribeToSubscribers = (onSuccess: (x: any[]) => void, onError?: (e: Error) => void) => { if (typeof navigator !== 'undefined' && navigator.onLine === false) return () => {}; void supabaseFetch<any>('subscribers', '?select=id,email,phone,is_active,created_at&order=created_at.desc&limit=100').then(data => onSuccess(data.map(fromRow))).catch(e => { onError?.(e) }); return () => {} }
-export const subscribeToCoupons = (onSuccess: (x: any[]) => void, onError?: (e: Error) => void) => { void supabaseFetch<any>('coupons', '?select=id,code,description,discount_type,discount_value,min_order_value,max_discount,usage_limit,times_used,is_active,expires_at,created_at,updated_at&is_active=eq.true&order=created_at.desc&limit=200').then(data => onSuccess(data.map(fromRow))).catch(e => { onError?.(e); onSuccess([]) }); return () => {} }
-export const subscribeToPromotions = (onSuccess: (x: any[]) => void, onError?: (e: Error) => void) => { void supabaseFetch<any>('promotions', '?select=id,title,description,image_url,button_text,button_url,is_active,display_order,type,start_date,end_date&is_active=eq.true&order=display_order.asc&limit=20').then(data => onSuccess(data.map(fromRow))).catch(e => { onError?.(e); onSuccess([]) }); return () => {} }
+const couponFromRow = (row: any) => {
+  const normalized = fromRow(row)
+  return {
+    ...normalized,
+    // Keep the application model stable while reading the current DB schema.
+    type: row?.discount_type ?? normalized.type ?? 'percentage',
+    value: Number(row?.discount_value ?? normalized.value ?? 0),
+    startDate: row?.start_date ?? normalized.startDate ?? row?.created_at ?? '',
+    endDate: row?.end_date ?? normalized.endDate ?? row?.expires_at ?? '',
+    usageLimit: row?.usage_limit ?? normalized.usageLimit ?? undefined,
+    usedCount: Number(row?.times_used ?? normalized.usedCount ?? 0),
+    isActive: row?.is_active ?? normalized.isActive ?? true,
+  }
+}
+export const subscribeToCoupons = (onSuccess: (x: any[]) => void, onError?: (e: Error) => void) => { void supabaseFetch<any>('coupons', '?select=id,code,description,discount_type,discount_value,min_order_value,max_discount,usage_limit,times_used,is_active,expires_at,created_at,updated_at&is_active=eq.true&order=created_at.desc&limit=200').then(data => onSuccess(data.map(couponFromRow))).catch(e => { onError?.(e); onSuccess([]) }); return () => {} }
+const promotionFromRow = (row: any) => {
+  const normalized = fromRow(row)
+  // The database column is button_url; the storefront uses the clearer targetLink name.
+  if (!normalized.targetLink && normalized.buttonUrl) normalized.targetLink = normalized.buttonUrl
+  return normalized
+}
+export const subscribeToPromotions = (onSuccess: (x: any[]) => void, onError?: (e: Error) => void) => { void supabaseFetch<any>('promotions', '?select=id,title,description,image_url,button_text,button_url,is_active,display_order,type,start_date,end_date&is_active=eq.true&order=display_order.asc&limit=20').then(data => onSuccess(data.map(promotionFromRow))).catch(e => { onError?.(e); onSuccess([]) }); return () => {} }
 const productPayload = (p: any) => ({
   name: p.name ?? '',
   slug: p.slug ?? '',
@@ -892,7 +912,18 @@ export async function deleteInvoice(id: string) {
 }
 export async function addSubscriber(name: string, phone: string, source = 'storefront_whatsapp') { const rows = await supabaseRequest<any[]>('subscribers', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ name, phone, source, status: 'active' }) }); return String(rows[0].id) }
 export async function deleteSubscriber(id: string) { await supabaseRequest('subscribers', { method: 'DELETE' }, `?id=eq.${encodeURIComponent(id)}`) }
-const couponPayload = (c: any) => ({ code: c.code ?? '', type: c.type ?? 'percentage', value: c.value ?? 0, start_date: c.start_date ?? c.startDate ?? null, end_date: c.end_date ?? c.endDate ?? null, usage_limit: c.usage_limit ?? c.usageLimit ?? null, used_count: c.used_count ?? c.usedCount ?? 0, is_active: c.is_active ?? c.isActive ?? true })
+const couponPayload = (c: any) => ({
+  code: c.code ?? '',
+  description: c.description ?? '',
+  discount_type: c.discount_type ?? c.type ?? 'percentage',
+  discount_value: c.discount_value ?? c.value ?? 0,
+  min_order_value: c.min_order_value ?? c.minOrderValue ?? 0,
+  max_discount: c.max_discount ?? c.maxDiscount ?? null,
+  usage_limit: c.usage_limit ?? c.usageLimit ?? null,
+  times_used: c.times_used ?? c.usedCount ?? 0,
+  is_active: c.is_active ?? c.isActive ?? true,
+  expires_at: c.expires_at ?? c.expiresAt ?? c.endDate ?? c.end_date ?? null,
+})
 export async function addCoupon(c: any) { const rows = await supabaseRequest<any[]>('coupons', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify(couponPayload(c)) }); return String(rows[0].id) }
 export async function updateCoupon(id: string, c: any) { await supabaseRequest('coupons', { method: 'PATCH', body: JSON.stringify(couponPayload(c)) }, `?id=eq.${encodeURIComponent(id)}`) }
 export async function deleteCoupon(id: string) { await supabaseRequest('coupons', { method: 'DELETE' }, `?id=eq.${encodeURIComponent(id)}`) }
@@ -900,7 +931,10 @@ const promotionPayload = (p: any) => ({
   title: p.title ?? '',
   description: p.description ?? null,
   image_url: p.imageUrl ?? p.image_url ?? '',
-  target_link: p.targetLink ?? p.target_link ?? null,
+  button_text: p.buttonText ?? p.button_text ?? 'تسوق الآن',
+  button_url: p.targetLink ?? p.buttonUrl ?? p.button_url ?? '/products',
+  display_order: p.displayOrder ?? p.display_order ?? 0,
+  type: p.type ?? 'banner',
   start_date: p.startDate ?? p.start_date ?? null,
   end_date: p.endDate ?? p.end_date ?? null,
   is_active: p.isActive ?? p.is_active ?? true,

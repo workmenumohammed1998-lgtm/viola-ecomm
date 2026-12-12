@@ -17,7 +17,19 @@
   <meta name="apple-mobile-web-app-title" content="فيولا" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
 
-  <link rel="manifest" href="/manifest.webmanifest" />
+  <script>
+    // Select the correct installable app before the browser evaluates PWA
+    // installability. Storefront and admin must have different manifests.
+    (function () {
+      var manifest = window.location.pathname.indexOf('/admin') === 0
+        ? '/manifest-admin.webmanifest'
+        : '/manifest.webmanifest';
+      var link = document.createElement('link');
+      link.rel = 'manifest';
+      link.href = manifest;
+      document.head.appendChild(link);
+    })();
+  </script>
   <meta name="description"
     content="فيولا — شركة فيولا للمنتجات الطبيعية. جمالك .. بلمسة من الطبيعة. منتجات تجميل وعناية بالبشرة والجسم والشعر والعطور." />
   <meta name="keywords" content="فيولا, Viola, عناية بالبشرة, عناية بالشعر, عناية بالجسم, مستحضرات تجميل, عطور, منتجات طبيعية, فلسطين" />
