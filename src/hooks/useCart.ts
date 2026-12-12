@@ -21,7 +21,7 @@ function cartItemsToQuantities(items: CartItem[]): CartQuantityMap {
   return quantities
 }
 
-import { isProductOnSale, getEffectiveProductPrice } from '../utils/commerce'
+import { getEffectiveCartItemPrice } from '../utils/commerce'
 
 export function useCart() {
   const initializedRef = useRef(false)
@@ -163,7 +163,7 @@ export function useCart() {
   }, [commitCart])
 
   const total = items.reduce((sum, item) => {
-    const effectivePrice = getEffectiveProductPrice(item)
+    const effectivePrice = getEffectiveCartItemPrice(item)
     return sum + effectivePrice * item.quantity
   }, 0)
 

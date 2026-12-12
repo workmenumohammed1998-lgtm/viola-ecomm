@@ -1201,7 +1201,7 @@ function OrderInvoiceModal({ order, existingInvoice, invoices, products, setting
         ...order.items.map((item, idx) => ({
           id: `${order.id}-${idx}`,
           ...(item.productId ? { productId: item.productId } : {}),
-          name: item.productName, price: Number(item.price) || 0, quantity: item.quantity ?? 1, discount: 0,
+          name: item.productName, image: item.image || undefined, price: Number(item.price) || 0, quantity: item.quantity ?? 1, discount: 0,
         })),
         ...(order.shippingFeeIncluded !== false && (order.shippingFee || 0) > 0
           ? [{ id: `${order.id}-shipping`, name: 'رسوم التوصيل', price: Number(order.shippingFee), quantity: 1, discount: 0 }]

@@ -64,7 +64,7 @@ import { useCart } from './hooks/useCart'
 import { useFavorites } from './hooks/useFavorites'
 import { useToast } from './hooks/useToast'
 import { getPublicCategories } from './utils/catalog'
-import { getFreeShippingStatus, getEffectiveProductPrice } from './utils/commerce'
+import { getFreeShippingStatus, getEffectiveProductPrice, getEffectiveCartItemPrice } from './utils/commerce'
 import { getPickupTimeRange } from './utils/pickupTime'
 
 function createCheckoutOrderId(): string {
@@ -307,7 +307,7 @@ function applySavedProductOrder(items: Product[], savedOrder?: string[]): Produc
   let ids = savedOrder
   if (!ids || ids.length === 0) {
     try {
-      const local = localStorage.getItem('mz_product_order')
+      const local = localStorage.getItem('viola_product_order')
       if (local) ids = JSON.parse(local)
     } catch { }
   }
@@ -851,7 +851,7 @@ export default function App() {
         paymentLink: selectedPaymentMethod.paymentLink,
       },
       items: cart.items.map(i => {
-        const itemPrice = getEffectiveProductPrice(i)
+      const itemPrice = getEffectiveCartItemPrice(i)
         const [baseProdId] = i.id.split('::')
         return {
           productId: baseProdId || i.id,

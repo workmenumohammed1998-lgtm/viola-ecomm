@@ -28,9 +28,10 @@ import type { CartItem, Product, ProductVariant, SiteSettings } from '../../type
 import ProductModal from '../store/ProductModal'
 import ViolaLogo from '../ui/ViolaLogo'
 import { useCurrency } from '../../context/CurrencyContext'
-import { getFreeShippingStatus, isProductOnSale, getEffectiveProductPrice } from '../../utils/commerce'
+import { getFreeShippingStatus, isProductOnSale, getEffectiveProductPrice, getEffectiveCartItemPrice } from '../../utils/commerce'
 import { BRAND, resolveStoreName } from '../../utils/brand'
 import { PRODUCT_PLACEHOLDER } from '../../utils/placeholder'
+import { isValidWhatsAppNumber, normalizeWhatsAppNumber, whatsappLink } from '../../utils/whatsapp'
 
 interface Props {
   cartCount: number
@@ -81,8 +82,16 @@ export default function Navbar({
   const location = useLocation()
   const storeName = resolveStoreName(settings?.storeName)
 
-  const whatsappNumber = settings?.whatsappNumber || settings?.phone || ''
-  const whatsappDigits = whatsappNumber.replace(/[^0-9]/g, '')
+  const whatsappNumber = settings?.whatsappNumber || ''
+  const whatsappDigits = normalizeWhatsAppNumber(whatsappNumber)
+  const hasWhatsApp = isValidWhatsAppNumber(whatsappNumber)
+  const mobileBottomTabs = [
+    { to: '/', label: 'الرئيسية', icon: Home },
+    { to: '/products', label: 'المنتجات', icon: Package },
+    { to: '/categories', label: 'الأقسام', icon: LayoutGrid },
+    { to: '/track', label: 'طلباتي', icon: Truck },
+    ...(hasWhatsApp ? [{ href: whatsappLink(whatsappNumber), label: 'واتساب', icon: MessageCircle }] : []),
+  ]
 
   useEffect(() => {
     if (!menuOpen && !cartOpen && !favoritesOpen) return
@@ -177,7 +186,7 @@ export default function Navbar({
               <div className="flex items-center gap-2.5 text-[#4F1B30]">
                 {whatsappDigits && (
                   <a
-                    href={`https://wa.me/${whatsappDigits}`}
+                    href={whatsappLink(whatsappNumber)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="w-7 h-7 rounded-full hover:bg-white/40 flex items-center justify-center text-[#4F1B30] hover:text-[#B2456E] transition-colors"
@@ -479,29 +488,54 @@ export default function Navbar({
         className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#EED5DF] rounded-t-[20px] shadow-[0_-8px_24px_rgba(178,69,110,0.10)] pb-[env(safe-area-inset-bottom,0px)]"
         aria-label="شريط التنقل السريع"
       >
-        <div className="grid grid-cols-4 h-14 px-2">
-          {[
-            { to: '/', label: 'الرئيسية', icon: Home },
-            { to: '/products', label: 'المنتجات', icon: Package },
-            { to: '/categories', label: 'الأقسام', icon: LayoutGrid },
-            { to: '/track', label: 'طلباتي', icon: Truck },
-          ].map(({ to, label, icon: Icon }) => {
-            const active = isActive(to)
+        <div className={`${mobileBottomTabs.length === 5 ? 'grid-cols-5' : 'grid-cols-4'} grid h-14 px-2`}>
+          {mobileBottomTabs.map(tab => {
+            const Icon = tab.icon
+            if ('href' in tab) {
+              return (
+                <a
+                  key={tab.label}
+                  href={tab.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="التواصل مع فيولا عبر واتساب"
+                  className="flex flex-col items-center justify-center gap-1 no-underline text-[11px] font-bold text-[#855A6B] hover:text-[#25D366] transition-colors"
+                >
+                  <Icon className="w-5 h-5 stroke-[1.75]" />
+                  <span>{tab.label}</span>
+                </a>
+              )
+            }
+            const active = isActive(tab.to)
             return (
               <Link
-                key={to}
-                to={to}
+                key={tab.to}
+                to={tab.to}
                 className={`flex flex-col items-center justify-center gap-1 no-underline text-[11px] font-bold transition-colors ${
                   active ? 'text-[#B2456E]' : 'text-[#855A6B] hover:text-[#B2456E]'
                 }`}
               >
                 <Icon className={`w-5 h-5 ${active ? 'stroke-[2.2]' : 'stroke-[1.75]'}`} />
-                <span>{label}</span>
+                <span>{tab.label}</span>
               </Link>
             )
           })}
         </div>
       </nav>
+
+      {hasWhatsApp && (
+        <a
+          href={whatsappLink(whatsappNumber)}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="التواصل مع فيولا عبر واتساب"
+          title="تواصل معنا عبر واتساب"
+          className="hidden md:inline-flex fixed right-7 bottom-7 z-40 h-14 w-14 items-center justify-center rounded-full bg-[#25D366] text-white shadow-[0_8px_24px_rgba(37,211,102,0.35)] transition-transform hover:scale-105 hover:bg-[#1DA851] focus:outline-none focus:ring-4 focus:ring-[#25D366]/30"
+        >
+          <MessageCircle className="h-7 w-7 fill-white/15" strokeWidth={2.2} />
+          <span className="sr-only">تواصل معنا عبر واتساب</span>
+        </a>
+      )}
 
       {/* Favorites drawer */}
       {favoritesOpen && (
@@ -775,8 +809,10 @@ export default function Navbar({
                         </h5>
                         <div className="flex items-center justify-between mt-2 gap-2">
                           {(() => {
-                            const onSale = isProductOnSale(item)
-                            const effectivePrice = getEffectiveProductPrice(item)
+                            const onSale = item.selectedVariant
+                              ? Number(item.selectedVariant.salePrice) > 0 && Number(item.selectedVariant.salePrice) < Number(item.selectedVariant.price)
+                              : isProductOnSale(item)
+                            const effectivePrice = getEffectiveCartItemPrice(item)
                             return (
                               <div className="flex items-baseline gap-1.5" dir="ltr">
                                 <span className="text-sm font-bold text-[#B2456E] font-latin">
@@ -784,7 +820,7 @@ export default function Navbar({
                                 </span>
                                 {onSale && (
                                   <span className="text-[11px] text-[#855A6B] line-through font-latin">
-                                    {formatPrice(item.price * item.quantity)}
+                                    {formatPrice((item.selectedVariant?.price ?? item.price) * item.quantity)}
                                   </span>
                                 )}
                               </div>

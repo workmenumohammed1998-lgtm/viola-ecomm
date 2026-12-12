@@ -53,6 +53,27 @@ export function getEffectiveProductPrice(product: {
   return isProductOnSale(product) ? product.salePrice! : product.price
 }
 
+/**
+ * Resolve the price of a cart line from its selected variant first.
+ * A product's catalog price is only the starting price and must never replace
+ * the price of a size, color, scent, or other selected variant.
+ */
+export function getEffectiveCartItemPrice(item: {
+  price: number
+  salePrice?: number
+  saleStartDate?: string
+  saleEndDate?: string
+  selectedVariant?: { price: number; salePrice?: number }
+}): number {
+  const variant = item.selectedVariant
+  if (variant) {
+    const variantPrice = Number(variant.price) || 0
+    const variantSalePrice = Number(variant.salePrice) || 0
+    return variantSalePrice > 0 && variantSalePrice < variantPrice ? variantSalePrice : variantPrice
+  }
+  return getEffectiveProductPrice(item)
+}
+
 /** Check whether a promotion is currently active (inclusive of endDate until end of day). */
 export function isPromotionActive(promo: {
   isActive: boolean

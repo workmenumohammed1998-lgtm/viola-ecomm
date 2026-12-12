@@ -365,6 +365,8 @@ export type InvoiceItem = {
   id: string
   productId?: string
   name: string
+  /** Product/variant thumbnail captured when the invoice is issued. */
+  image?: string
   price: number
   quantity: number
   /** Discount amount in ILS applied to the whole line. */
