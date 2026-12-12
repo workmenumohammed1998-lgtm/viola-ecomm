@@ -21,14 +21,14 @@
       "purpose": "any maskable"
     },
     {
-      "src": "/icon-192.png",
-      "sizes": "192x192",
+      "src": "/viola-logo.png",
+      "sizes": "1200x1200",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icon-512.png",
-      "sizes": "512x512",
+      "src": "/viola-logo.png",
+      "sizes": "1200x1200",
       "type": "image/png",
       "purpose": "any maskable"
     }
@@ -39,21 +39,21 @@
       "short_name": "الطلبات",
       "description": "متابعة وتحديث طلبات الزبائن وتأكيد الدفع",
       "url": "/admin/orders",
-      "icons": [{ "src": "/viola-icon.svg", "sizes": "192x192" }]
+      "icons": [{ "src": "/viola-logo.png", "sizes": "1200x1200" }]
     },
     {
       "name": "إدارة المنتجات",
       "short_name": "المنتجات",
       "description": "إضافة وتعديل المنتجات والمخزون والتسعير",
       "url": "/admin/products",
-      "icons": [{ "src": "/viola-icon.svg", "sizes": "192x192" }]
+      "icons": [{ "src": "/viola-logo.png", "sizes": "1200x1200" }]
     },
     {
       "name": "إعدادات المتجر",
       "short_name": "الإعدادات",
       "description": "ضبط بيانات المتجر والشحن والدفع والتواصل",
       "url": "/admin/settings",
-      "icons": [{ "src": "/viola-icon.svg", "sizes": "192x192" }]
+      "icons": [{ "src": "/viola-logo.png", "sizes": "1200x1200" }]
     }
   ]
 }

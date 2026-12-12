@@ -101,8 +101,8 @@ export async function enableAdminNotifications() {
         void showMobileOrBrowserNotification('🔔 تم تفعيل تنبيهات الطلبات', {
           body: 'ستصلك إشعارات فورية على هذا الجهاز عند وصول أي طلب أو إشعار دفع جديد.',
           tag: 'admin-notifications-enabled',
-          icon: '/icon-192.png',
-          badge: '/icon-192.png',
+          icon: '/viola-logo.png',
+          badge: '/viola-logo.png',
           dir: 'rtl',
           lang: 'ar',
         })
@@ -132,8 +132,8 @@ export function notifyNewOrder(order: Order, settings?: SiteSettings) {
     void showMobileOrBrowserNotification(`${hasReceipt ? '🚨 إشعار دفع جديد! ' : '🛍️ '}طلب جديد من ${storeName}`, {
       body: `${order.customer} • ${itemCount} قطعة • ${order.total} ₪${hasReceipt ? '\n⚠️ يتطلب التحقق من إشعار الدفع' : ''}`,
       tag: `order-${order.id}`,
-      icon: '/icon-192.png',
-      badge: '/icon-192.png',
+      icon: '/viola-logo.png',
+      badge: '/viola-logo.png',
       vibrate: [200, 100, 200],
       requireInteraction: hasReceipt,
       dir: 'rtl',
