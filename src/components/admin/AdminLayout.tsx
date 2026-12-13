@@ -73,12 +73,12 @@ export interface NavItem {
 
 export const SETTINGS_SUB_ITEMS: SubNavItem[] = [
   { id: 'general', label: 'عامة والمتجر', to: '/admin/settings/general', icon: Sliders, permission: 'manage_settings' },
-  { id: 'communication', label: 'التواصل والطلبات', to: '/admin/settings/communication', icon: MessageCircle, permission: 'manage_settings' },
+  { id: 'communication', label: 'التواصل والطلبات', to: '/admin/settings/communication', icon: MessageCircle, permission: 'manage_communication' },
   { id: 'payment', label: 'طرق الدفع والتحصيل', to: '/admin/settings/payment', icon: CreditCard, permission: 'manage_payment_settings' },
-  { id: 'shipping', label: 'الشحن والتوصيل', to: '/admin/settings/shipping', icon: Truck, permission: 'manage_settings' },
-  { id: 'currencies', label: 'العملات والأسعار', to: '/admin/settings/currencies', icon: Coins, permission: 'manage_payment_settings' },
+  { id: 'shipping', label: 'الشحن والتوصيل', to: '/admin/settings/shipping', icon: Truck, permission: 'manage_shipping' },
+  { id: 'currencies', label: 'العملات والأسعار', to: '/admin/settings/currencies', icon: Coins, permission: 'manage_currencies' },
   { id: 'signature', label: 'التوقيع والاعتماد', to: '/admin/settings/signature', icon: PenLine, permission: 'manage_signature' },
-  { id: 'storage', label: 'مساحة البيانات والملفات', to: '/admin/settings/storage', icon: Database, permission: 'manage_settings' },
+  { id: 'storage', label: 'مساحة البيانات والملفات', to: '/admin/settings/storage', icon: Database, permission: 'manage_storage' },
   { id: 'backup', label: 'النسخ الاحتياطي', to: '/admin/settings/backup', icon: ShieldCheck, permission: 'manage_backup' },
 ]
 
@@ -115,7 +115,7 @@ export const ALL_NAV_ITEMS: NavItem[] = [
     label: 'إعدادات المتجر',
     icon: Settings,
     to: '/admin/settings',
-    anyPermissions: ['manage_settings', 'manage_payment_settings', 'manage_signature', 'manage_backup'],
+    anyPermissions: ['manage_settings', 'manage_communication', 'manage_shipping', 'manage_storage', 'manage_payment_settings', 'manage_currencies', 'manage_signature', 'manage_backup'],
     subItems: SETTINGS_SUB_ITEMS,
     _dividerBefore: 'الإعدادات والأمان',
   },

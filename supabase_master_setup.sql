@@ -1541,7 +1541,7 @@ insert into public.staff (
   '0599000000',
   'super_admin',
   'المدير العام',
-  '["view_analytics", "manage_orders", "delete_orders", "manage_invoices", "delete_invoices", "manage_wallets", "export_data", "manage_customers", "manage_reviews", "manage_products", "delete_products", "manage_categories", "manage_inventory", "manage_promotions", "manage_coupons", "manage_staff", "view_logs", "manage_settings", "manage_payment_settings", "manage_signature", "manage_backup"]'::jsonb,
+  '["view_analytics", "manage_orders", "delete_orders", "manage_invoices", "delete_invoices", "manage_wallets", "export_data", "manage_customers", "manage_reviews", "manage_products", "delete_products", "manage_categories", "manage_inventory", "manage_promotions", "manage_coupons", "manage_staff", "view_logs", "manage_settings", "manage_communication", "manage_shipping", "manage_storage", "manage_payment_settings", "manage_currencies", "manage_signature", "manage_backup"]'::jsonb,
   'active',
   'حساب المدير العام الرئيسي للنظام'
 )
@@ -1550,12 +1550,12 @@ set
   username = 'admin',
   email = 'admin@auth.viola.local',
   status = 'active',
-  permissions = '["view_analytics", "manage_orders", "delete_orders", "manage_invoices", "delete_invoices", "manage_wallets", "export_data", "manage_customers", "manage_reviews", "manage_products", "delete_products", "manage_categories", "manage_inventory", "manage_promotions", "manage_coupons", "manage_staff", "view_logs", "manage_settings", "manage_payment_settings", "manage_signature", "manage_backup"]'::jsonb;
+  permissions = '["view_analytics", "manage_orders", "delete_orders", "manage_invoices", "delete_invoices", "manage_wallets", "export_data", "manage_customers", "manage_reviews", "manage_products", "delete_products", "manage_categories", "manage_inventory", "manage_promotions", "manage_coupons", "manage_staff", "view_logs", "manage_settings", "manage_communication", "manage_shipping", "manage_storage", "manage_payment_settings", "manage_currencies", "manage_signature", "manage_backup"]'::jsonb;
 
 -- Ensure every explicitly-created super admin receives all current permissions,
 -- including the newer payment, signature, and backup settings scopes.
 update public.staff
-set permissions = '["view_analytics", "manage_orders", "delete_orders", "manage_invoices", "delete_invoices", "manage_wallets", "export_data", "manage_customers", "manage_reviews", "manage_products", "delete_products", "manage_categories", "manage_inventory", "manage_promotions", "manage_coupons", "manage_staff", "view_logs", "manage_settings", "manage_payment_settings", "manage_signature", "manage_backup"]'::jsonb
+set permissions = '["view_analytics", "manage_orders", "delete_orders", "manage_invoices", "delete_invoices", "manage_wallets", "export_data", "manage_customers", "manage_reviews", "manage_products", "delete_products", "manage_categories", "manage_inventory", "manage_promotions", "manage_coupons", "manage_staff", "view_logs", "manage_settings", "manage_communication", "manage_shipping", "manage_storage", "manage_payment_settings", "manage_currencies", "manage_signature", "manage_backup"]'::jsonb
 where role = 'super_admin';
 
 -- If the matching Supabase Auth user already exists, link it automatically.

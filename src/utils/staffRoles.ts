@@ -23,7 +23,11 @@ export const ROLE_PRESETS: Record<StaffRole, { title: string; permissions: Staff
       'manage_staff',
       'view_logs',
       'manage_settings',
+      'manage_communication',
+      'manage_shipping',
+      'manage_storage',
       'manage_payment_settings',
+      'manage_currencies',
       'manage_signature',
       'manage_backup',
     ],
@@ -99,7 +103,14 @@ export function hasPermission(user: AdminUser | null | undefined, permission: St
     return true
   }
   if (Array.isArray(user.permissions)) {
-    return user.permissions.includes(permission)
+    if (user.permissions.includes(permission)) return true
+    // Backward compatibility for staff records created before settings were
+    // split into one permission per tab.
+    if (['manage_settings', 'manage_communication', 'manage_shipping', 'manage_storage'].includes(permission)) {
+      return user.permissions.includes('manage_settings')
+    }
+    if (permission === 'manage_currencies') return user.permissions.includes('manage_payment_settings')
+    return false
   }
   return Boolean(user.isSuperAdmin)
 }

@@ -17,7 +17,11 @@ export type StaffPermission =
   | 'manage_staff'
   | 'view_logs'
   | 'manage_settings'
+  | 'manage_communication'
+  | 'manage_shipping'
+  | 'manage_storage'
   | 'manage_payment_settings'
+  | 'manage_currencies'
   | 'manage_signature'
   | 'manage_backup'
 
@@ -78,8 +82,12 @@ export const STAFF_PERMISSIONS_LIST: StaffPermissionMeta[] = [
   { id: 'view_logs', label: 'سجل العمليات والنشاط', description: 'مراقبة كافة العمليات والتعديلات التي تمت من طرف أي مستخدم', category: 'team_system' },
 
   // 7. الإعدادات والأمان
-  { id: 'manage_settings', label: 'الإعدادات العامة والشحن والتخزين', description: 'تعديل بيانات المتجر والتواصل والشحن والتوصيل ومساحة التخزين', category: 'settings' },
-  { id: 'manage_payment_settings', label: 'إعدادات الدفع والعملات', description: 'تعديل طرق الدفع والتحصيل وأسعار صرف العملات', category: 'settings' },
+  { id: 'manage_settings', label: 'الإعدادات العامة', description: 'تعديل بيانات المتجر الأساسية وحالة استقبال الطلبات', category: 'settings' },
+  { id: 'manage_communication', label: 'التواصل وتوجيه الطلبات', description: 'تعديل أرقام التواصل وتوجيه الطلبات وواتساب', category: 'settings' },
+  { id: 'manage_shipping', label: 'الشحن ومناطق التوصيل', description: 'تعديل الشحن والمدن ورسوم التوصيل والاستلام من المعرض', category: 'settings' },
+  { id: 'manage_storage', label: 'مساحة البيانات والملفات', description: 'إدارة ملفات الصور وإشعارات الدفع وقياس المساحة', category: 'settings' },
+  { id: 'manage_payment_settings', label: 'طرق الدفع والتحصيل', description: 'إدارة طرق الدفع والحسابات وتعليمات التحويل', category: 'settings' },
+  { id: 'manage_currencies', label: 'العملات وأسعار الصرف', description: 'تعديل العملات وأسعار الصرف المعروضة للزبائن', category: 'settings' },
   { id: 'manage_signature', label: 'التوقيع والاعتماد', description: 'تعديل وحفظ التوقيع الرسمي المعتمد على الفواتير', category: 'settings' },
   { id: 'manage_backup', label: 'النسخ الاحتياطي والاستعادة', description: 'تصدير نسخ احتياطية شاملة للبيانات واستعادتها ومتابعة سجلها', category: 'settings' },
 ]

@@ -223,11 +223,11 @@ export default function AdminSettings({
   const visibleSettingsTabs = useMemo(() => {
     const permForTab: Record<SettingsTabId, Parameters<typeof hasPermission>[1]> = {
       general: 'manage_settings',
-      communication: 'manage_settings',
-      shipping: 'manage_settings',
-      storage: 'manage_settings',
+      communication: 'manage_communication',
+      shipping: 'manage_shipping',
+      storage: 'manage_storage',
       payment: 'manage_payment_settings',
-      currencies: 'manage_payment_settings',
+      currencies: 'manage_currencies',
       signature: 'manage_signature',
       backup: 'manage_backup',
     }
