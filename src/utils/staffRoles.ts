@@ -89,18 +89,19 @@ export const ROLE_PRESETS: Record<StaffRole, { title: string; permissions: Staff
 /** Check if user has permission */
 export function hasPermission(user: AdminUser | null | undefined, permission: StaffPermission): boolean {
   if (!user) return false
-  // Only the master admin account (or super_admin with no explicit subset) bypasses permission checks
+  // A super admin is always a full-access account. This also protects older
+  // database rows whose permissions JSON predates the newer settings scopes.
   const isMasterAccount =
     user.username?.trim().toLowerCase() === 'admin' ||
     user.email?.trim().toLowerCase() === ADMIN_EMAIL.trim().toLowerCase()
 
-  if (isMasterAccount || (user.isSuperAdmin && !Array.isArray(user.permissions))) {
+  if (isMasterAccount || user.isSuperAdmin || user.role === 'super_admin') {
     return true
   }
   if (Array.isArray(user.permissions)) {
     return user.permissions.includes(permission)
   }
-  return Boolean(user.isSuperAdmin || user.role === 'super_admin')
+  return Boolean(user.isSuperAdmin)
 }
 
 /** Check if user has at least one of the listed permissions */

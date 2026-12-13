@@ -1541,7 +1541,7 @@ insert into public.staff (
   '0599000000',
   'super_admin',
   'المدير العام',
-  '["manage_products", "manage_categories", "manage_orders", "manage_customers", "manage_coupons", "view_analytics", "manage_settings", "manage_staff", "view_logs", "manage_inventory"]'::jsonb,
+  '["view_analytics", "manage_orders", "delete_orders", "manage_invoices", "delete_invoices", "manage_wallets", "export_data", "manage_customers", "manage_reviews", "manage_products", "delete_products", "manage_categories", "manage_inventory", "manage_promotions", "manage_coupons", "manage_staff", "view_logs", "manage_settings", "manage_payment_settings", "manage_signature", "manage_backup"]'::jsonb,
   'active',
   'حساب المدير العام الرئيسي للنظام'
 )
@@ -1550,7 +1550,13 @@ set
   username = 'admin',
   email = 'admin@auth.viola.local',
   status = 'active',
-  permissions = '["manage_products", "manage_categories", "manage_orders", "manage_customers", "manage_coupons", "view_analytics", "manage_settings", "manage_staff", "view_logs", "manage_inventory"]'::jsonb;
+  permissions = '["view_analytics", "manage_orders", "delete_orders", "manage_invoices", "delete_invoices", "manage_wallets", "export_data", "manage_customers", "manage_reviews", "manage_products", "delete_products", "manage_categories", "manage_inventory", "manage_promotions", "manage_coupons", "manage_staff", "view_logs", "manage_settings", "manage_payment_settings", "manage_signature", "manage_backup"]'::jsonb;
+
+-- Ensure every explicitly-created super admin receives all current permissions,
+-- including the newer payment, signature, and backup settings scopes.
+update public.staff
+set permissions = '["view_analytics", "manage_orders", "delete_orders", "manage_invoices", "delete_invoices", "manage_wallets", "export_data", "manage_customers", "manage_reviews", "manage_products", "delete_products", "manage_categories", "manage_inventory", "manage_promotions", "manage_coupons", "manage_staff", "view_logs", "manage_settings", "manage_payment_settings", "manage_signature", "manage_backup"]'::jsonb
+where role = 'super_admin';
 
 -- If the matching Supabase Auth user already exists, link it automatically.
 -- If it does not exist yet, create it from Supabase Dashboard and rerun this
