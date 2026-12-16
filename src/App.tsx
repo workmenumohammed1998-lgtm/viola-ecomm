@@ -339,12 +339,15 @@ export default function App() {
   const [unseenOrdersCount, setUnseenOrdersCount] = useState(0)
   const [subscribers, setSubscribers] = useState<NewsletterSubscriber[]>([])
   const [invoices, setInvoices] = useState<Invoice[]>([])
+  const [invoicesLoaded, setInvoicesLoaded] = useState(false)
   const [coupons, setCoupons] = useState<Coupon[]>([])
   const [promotions, setPromotions] = useState<Promotion[]>([])
   const [publicReviews, setPublicReviews] = useState<CustomerReview[]>([])
   const [adminReviews, setAdminReviews] = useState<CustomerReview[]>([])
   const [batches, setBatches] = useState<InventoryBatch[]>(() => loadOfflineCache<InventoryBatch[]>('batches', []))
   const [transactions, setTransactions] = useState<InventoryTransaction[]>(() => loadOfflineCache<InventoryTransaction[]>('transactions', []))
+  const [batchesLoaded, setBatchesLoaded] = useState(false)
+  const [transactionsLoaded, setTransactionsLoaded] = useState(false)
   const [dbConnected, setDbConnected] = useState(false)
   const [isLoadingInitialData, setIsLoadingInitialData] = useState(() => loadOfflineCache<Product[]>('products', []).length === 0)
   const [initialLoadError, setInitialLoadError] = useState(false)
@@ -608,6 +611,9 @@ export default function App() {
       knownOrderIdsRef.current = null
       setSubscribers([])
       setInvoices([])
+      setInvoicesLoaded(false)
+      setBatchesLoaded(false)
+      setTransactionsLoaded(false)
       setAdminReviews([])
       return
     }
@@ -656,13 +662,14 @@ export default function App() {
     const unsubInvoices = subscribeToInvoices(
       items => {
         setInvoices(items)
+        setInvoicesLoaded(true)
         lastLoadErrorAtRef.current.invoices = 0
         sessionExpiredNotifiedRef.current = false
       },
       (err) => handleAdminListenerError('invoices', 'تعذر تحميل الفواتير. تحقق من الاتصال وحاول مجدداً.', err)
     )
-    const unsubBatches = subscribeToInventoryBatches(setBatches)
-    const unsubTransactions = subscribeToInventoryTransactions(setTransactions)
+    const unsubBatches = subscribeToInventoryBatches(items => { setBatches(items); setBatchesLoaded(true) })
+    const unsubTransactions = subscribeToInventoryTransactions(items => { setTransactions(items); setTransactionsLoaded(true) })
     const unsubAdminReviews = subscribeToAllReviews(setAdminReviews)
     return () => {
       unsubOrders()
@@ -1680,6 +1687,8 @@ export default function App() {
                       categories={categories}
                       batches={batches}
                       transactions={transactions}
+                      isLoadingBatches={!batchesLoaded}
+                      isLoadingTransactions={!transactionsLoaded}
                       orders={orders}
                       user={adminUser!}
                       onUpdateProduct={handleUpdateProduct}
@@ -1749,6 +1758,7 @@ export default function App() {
                       onUpdateInvoice={handleUpdateInvoice}
                       onPersistSignature={handleSaveInvoiceSignature}
                       notify={(msg, type) => notify(msg, type ?? 'success')}
+                      ordersLoading={!ordersLoaded}
                     />
                   </AdminLayout>
                 </AdminGuard>
@@ -1759,7 +1769,7 @@ export default function App() {
               element={
                 <AdminGuard user={adminUser} ready={authReady} permission="manage_invoices">
                   <AdminLayout user={adminUser!} onLogout={handleAdminLogout} unseenOrdersCount={unseenOrdersCount}>
-                    <AdminInvoices invoices={invoices} settings={settings} user={adminUser!} onDelete={handleDeleteInvoice} notify={(msg, type) => notify(msg, type ?? 'success')} />
+                    <AdminInvoices invoices={invoices} settings={settings} user={adminUser!} isLoading={!invoicesLoaded} onDelete={handleDeleteInvoice} notify={(msg, type) => notify(msg, type ?? 'success')} />
                   </AdminLayout>
                 </AdminGuard>
               }

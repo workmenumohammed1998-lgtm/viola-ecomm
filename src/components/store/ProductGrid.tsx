@@ -285,7 +285,7 @@ export default function ProductGrid({
               }}
               className="snap-center shrink-0 flex flex-col items-center gap-1.5 cursor-pointer group active:scale-95 transition-transform"
             >
-              <div className={`w-14 h-14 sm:w-16 sm:h-16 rounded-full flex items-center justify-center transition-colors border-2 ${
+                <div className={`w-[72px] h-[72px] sm:w-20 sm:h-20 rounded-full flex items-center justify-center transition-colors border-2 ${
                 !selectedCat
                   ? 'border-[#B2456E] bg-gradient-to-br from-[#B2456E] to-[#943459] text-white shadow-sm'
                   : 'border-[#EED5DF] bg-gradient-to-br from-white to-[#F7E3EA] text-[#B2456E] group-hover:border-[#B2456E]/60'
@@ -303,7 +303,7 @@ export default function ProductGrid({
             {showLoadingSkeleton && visibleCategories.length === 0 ? (
               Array.from({ length: 5 }).map((_, idx) => (
                 <div key={`cat-skel-${idx}`} className="flex flex-col items-center gap-1.5 shrink-0">
-                  <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full skeleton border border-[#EED5DF]" />
+                  <div className="w-[72px] h-[72px] sm:w-20 sm:h-20 rounded-full skeleton border border-[#EED5DF]" />
                   <div className="w-12 h-2.5 rounded-full skeleton" />
                 </div>
               ))
@@ -321,7 +321,7 @@ export default function ProductGrid({
                     }}
                     className="snap-center shrink-0 flex flex-col items-center gap-1.5 cursor-pointer group active:scale-95 transition-transform"
                   >
-                    <div className={`w-14 h-14 sm:w-16 sm:h-16 rounded-full overflow-hidden transition-colors border-2 bg-white ${
+                    <div className={`w-[72px] h-[72px] sm:w-20 sm:h-20 rounded-full overflow-hidden transition-colors border-2 bg-white ${
                       isSelected
                         ? 'border-[#B2456E] shadow-sm'
                         : 'border-[#EED5DF] group-hover:border-[#B2456E]/60'

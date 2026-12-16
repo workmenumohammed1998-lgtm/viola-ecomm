@@ -44,6 +44,7 @@ interface Props {
   onUpdateInvoice: (invoice: Invoice) => Promise<void>
   onPersistSignature?: (signature: InvoiceSignature) => Promise<void>
   notify: (msg: string, type?: 'success' | 'error') => void
+  ordersLoading?: boolean
 }
 
 // ── Constants ────────────────────────────────────────────────────────────
@@ -242,7 +243,7 @@ function OrderCostBreakdown({ order }: { order: Order }) {
 export default function AdminOrders({
   orders, invoices, products, settings, user,
   onUpdateStatus, onUpdate, onDelete,
-  onAddInvoice, onUpdateInvoice, onPersistSignature, notify,
+  onAddInvoice, onUpdateInvoice, onPersistSignature, notify, ordersLoading = false,
 }: Props) {
   const canDeleteOrders = hasPermission(user, 'delete_orders')
   const canExportData = hasPermission(user, 'export_data')
@@ -444,7 +445,13 @@ export default function AdminOrders({
       </div>
 
       {/* Content */}
-      {filteredOrders.length === 0 ? (
+      {ordersLoading ? (
+        <div className="bg-white rounded-2xl border border-[#EED5DF] shadow-xs p-12 text-center" aria-busy="true">
+          <Loader2 className="w-8 h-8 text-[#B2456E] mx-auto mb-3 animate-spin" />
+          <h3 className="font-serif text-xl text-[#4F1B30] m-0 mb-1">جاري تحميل الطلبات</h3>
+          <p className="text-xs text-[#855A6B] m-0">نحضر أحدث الطلبات والتحديثات.</p>
+        </div>
+      ) : filteredOrders.length === 0 ? (
         <div className="bg-white rounded-2xl border border-[#EED5DF] shadow-xs p-12 text-center">
           <ShoppingBag className="w-9 h-9 text-[#B2456E] mx-auto mb-3" />
           <h3 className="font-serif text-xl text-[#4F1B30] m-0 mb-1">لا توجد طلبات مطابقة</h3>

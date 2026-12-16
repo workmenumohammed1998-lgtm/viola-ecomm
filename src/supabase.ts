@@ -260,26 +260,32 @@ export async function listStorageBuckets(): Promise<StorageBucketEntry[]> {
 }
 
 export async function listStorageFiles(bucket: string, prefix = ''): Promise<StorageFileEntry[]> {
-  const response = await fetch(`${url}/storage/v1/object/list/${encodeURIComponent(bucket)}`, {
-    method: 'POST',
-    headers: { apikey: anonKey, Authorization: `Bearer ${getAccessToken()}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ prefix, limit: 1000, offset: 0, sortBy: { column: 'name', order: 'asc' } }),
-  })
-  if (!response.ok) {
-    const raw = await response.text()
-    if (response.status === 404 || raw.includes('NoSuchBucket')) return []
-    throw new Error(`Storage list failed (${response.status}): ${raw}`)
-  }
-  const items = await response.json() as Array<{ name?: string; id?: string | null; metadata?: { size?: number | string }; updated_at?: string }>
   const files: StorageFileEntry[] = []
-  for (const item of items || []) {
-    if (!item.name) continue
-    const path = `${prefix}${item.name}`
-    if (item.id) {
-      files.push({ name: path, size: Number(item.metadata?.size || 0), updatedAt: item.updated_at })
-    } else {
-      files.push(...await listStorageFiles(bucket, `${path}/`))
+  const pageSize = 1000
+  let offset = 0
+  while (true) {
+    const response = await fetch(`${url}/storage/v1/object/list/${encodeURIComponent(bucket)}`, {
+      method: 'POST',
+      headers: { apikey: anonKey, Authorization: `Bearer ${getAccessToken()}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prefix, limit: pageSize, offset, sortBy: { column: 'name', order: 'asc' } }),
+    })
+    if (!response.ok) {
+      const raw = await response.text()
+      if (response.status === 404 || raw.includes('NoSuchBucket')) return files
+      throw new Error(`Storage list failed (${response.status}): ${raw}`)
     }
+    const items = await response.json() as Array<{ name?: string; id?: string | null; metadata?: { size?: number | string }; updated_at?: string }>
+    for (const item of items || []) {
+      if (!item.name) continue
+      const path = `${prefix}${item.name}`
+      if (item.id) {
+        files.push({ name: path, size: Number(item.metadata?.size || 0), updatedAt: item.updated_at })
+      } else {
+        files.push(...await listStorageFiles(bucket, `${path}/`))
+      }
+    }
+    if (items.length < pageSize) break
+    offset += pageSize
   }
   return files
 }

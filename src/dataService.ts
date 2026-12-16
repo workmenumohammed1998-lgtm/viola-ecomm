@@ -297,7 +297,7 @@ export const subscribeToProducts = (onSuccess: (x: any[]) => void, onError?: (e:
     window.removeEventListener('online', onOnline)
   }
 }
-export const subscribeToCategories = (onSuccess: (x: any[]) => void) => { void supabaseFetch<any>('categories', '?select=id,name,slug,description,image_url,is_visible,order,created_at,updated_at&is_visible=eq.true&order=order.asc&limit=100').then(data => onSuccess(data.map(normalizeCategory))).catch(() => onSuccess([])); return () => {} }
+export const subscribeToCategories = (onSuccess: (x: any[]) => void) => { void fetchAllRows<any>('categories', '?select=id,name,slug,description,image_url,is_visible,order,created_at,updated_at&is_visible=eq.true&order=order.asc').then(data => onSuccess(data.map(normalizeCategory))).catch(() => onSuccess([])); return () => {} }
 const toCamelKey = (key: string) => key.replace(/_([a-z0-9])/g, (_match, char: string) => char.toUpperCase())
 /** Map snake_case columns to the camelCase names the UI types expect. */
 const camelize = (value: any): any => {
@@ -433,7 +433,7 @@ export const normalizeInvoice = (row: any) => {
 // Invoices are generated only from store orders. Legacy standalone invoices are
 // intentionally excluded from the admin/application flow.
 export const subscribeToInvoices = (onSuccess: (x: any[]) => void, onError?: (e: Error) => void) => { if (typeof navigator !== 'undefined' && navigator.onLine === false) return () => {}; void fetchAllRows<any>('invoices', '?select=id,invoice_number,order_id,customer_name,customer_phone,customer_email,customer_address,items,subtotal,discount,total,status,payment_method,notes,issued_at,created_at,updated_at,type,delivery_address,extra_discount,signature&order_id=not.is.null&order=created_at.desc').then(data => onSuccess(data.map(normalizeInvoice))).catch(e => { onError?.(e) }); return () => {} }
-export const subscribeToSubscribers = (onSuccess: (x: any[]) => void, onError?: (e: Error) => void) => { if (typeof navigator !== 'undefined' && navigator.onLine === false) return () => {}; void supabaseFetch<any>('subscribers', '?select=id,email,phone,is_active,created_at&order=created_at.desc&limit=100').then(data => onSuccess(data.map(fromRow))).catch(e => { onError?.(e) }); return () => {} }
+export const subscribeToSubscribers = (onSuccess: (x: any[]) => void, onError?: (e: Error) => void) => { if (typeof navigator !== 'undefined' && navigator.onLine === false) return () => {}; void fetchAllRows<any>('subscribers', '?select=id,email,phone,is_active,created_at&order=created_at.desc').then(data => onSuccess(data.map(fromRow))).catch(e => { onError?.(e) }); return () => {} }
 const couponFromRow = (row: any) => {
   const normalized = fromRow(row)
   return {
@@ -448,14 +448,14 @@ const couponFromRow = (row: any) => {
     isActive: row?.is_active ?? normalized.isActive ?? true,
   }
 }
-export const subscribeToCoupons = (onSuccess: (x: any[]) => void, onError?: (e: Error) => void) => { void supabaseFetch<any>('coupons', '?select=id,code,description,discount_type,discount_value,min_order_value,max_discount,usage_limit,times_used,is_active,expires_at,created_at,updated_at&is_active=eq.true&order=created_at.desc&limit=200').then(data => onSuccess(data.map(couponFromRow))).catch(e => { onError?.(e); onSuccess([]) }); return () => {} }
+export const subscribeToCoupons = (onSuccess: (x: any[]) => void, onError?: (e: Error) => void) => { void fetchAllRows<any>('coupons', '?select=id,code,description,discount_type,discount_value,min_order_value,max_discount,usage_limit,times_used,is_active,expires_at,created_at,updated_at&is_active=eq.true&order=created_at.desc').then(data => onSuccess(data.map(couponFromRow))).catch(e => { onError?.(e); onSuccess([]) }); return () => {} }
 const promotionFromRow = (row: any) => {
   const normalized = fromRow(row)
   // The database column is button_url; the storefront uses the clearer targetLink name.
   if (!normalized.targetLink && normalized.buttonUrl) normalized.targetLink = normalized.buttonUrl
   return normalized
 }
-export const subscribeToPromotions = (onSuccess: (x: any[]) => void, onError?: (e: Error) => void) => { void supabaseFetch<any>('promotions', '?select=id,title,description,image_url,button_text,button_url,is_active,display_order,type,start_date,end_date&is_active=eq.true&order=display_order.asc&limit=20').then(data => onSuccess(data.map(promotionFromRow))).catch(e => { onError?.(e); onSuccess([]) }); return () => {} }
+export const subscribeToPromotions = (onSuccess: (x: any[]) => void, onError?: (e: Error) => void) => { void fetchAllRows<any>('promotions', '?select=id,title,description,image_url,button_text,button_url,is_active,display_order,type,start_date,end_date&is_active=eq.true&order=display_order.asc').then(data => onSuccess(data.map(promotionFromRow))).catch(e => { onError?.(e); onSuccess([]) }); return () => {} }
 const productPayload = (p: any) => ({
   name: p.name ?? '',
   slug: p.slug ?? '',
@@ -1025,7 +1025,7 @@ export const subscribeToAllReviews = (
   onSuccess: (items: import('./types').CustomerReview[]) => void,
   onError?: (e: Error) => void,
 ) => {
-  void supabaseFetch<any>('reviews', '?select=id,customer_name,city,rating,comment,order_id,is_visible,created_at&order=created_at.desc&limit=100')
+  void fetchAllRows<any>('reviews', '?select=id,customer_name,city,rating,comment,order_id,is_visible,created_at&order=created_at.desc')
     .then(data => onSuccess(data.map(normalizeReview)))
     .catch(e => {
       onError?.(e)

@@ -34,6 +34,7 @@ import {
   Zap,
   Percent,
   Trash2,
+  Loader2,
 } from 'lucide-react'
 import type { Product, Category, ProductVariant, InventoryBatch, InventoryTransaction, AdminUser, Order } from '../../types'
 import { formatStoreDateTime } from '../../utils/dateTime'
@@ -46,6 +47,8 @@ interface Props {
   categories: Category[]
   batches: InventoryBatch[]
   transactions: InventoryTransaction[]
+  isLoadingBatches?: boolean
+  isLoadingTransactions?: boolean
   orders?: Order[]
   user: AdminUser
   onUpdateProduct: (product: Product) => Promise<void>
@@ -73,6 +76,8 @@ export default function AdminInventory({
   categories,
   batches,
   transactions,
+  isLoadingBatches = false,
+  isLoadingTransactions = false,
   orders = [],
   user,
   onUpdateProduct,
@@ -801,6 +806,12 @@ export default function AdminInventory({
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto animate-fade-in">
+      {(isLoadingBatches || isLoadingTransactions) && (
+        <div className="flex items-center gap-2 rounded-2xl border border-[#EED5DF] bg-white px-4 py-3 text-xs font-bold text-[#855A6B]" aria-busy="true">
+          <Loader2 className="h-4 w-4 animate-spin text-[#B2456E]" />
+          جاري تحميل بيانات المخزون والعمليات...
+        </div>
+      )}
 
       {/* ── Page Header ── */}
       <div className="bg-white rounded-2xl sm:rounded-3xl border border-[#EED5DF] p-5 sm:p-8 shadow-xs">

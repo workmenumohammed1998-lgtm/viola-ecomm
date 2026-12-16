@@ -15,16 +15,20 @@ export default function StorySection() {
     <section className="relative py-8 md:py-14 lg:py-20 overflow-hidden" id="story">
       <div className="container relative">
         {/* Compact Mobile View */}
-        <div className="md:hidden rounded-[24px] border border-[#EED5DF] bg-[#FBF5F6] p-5 shadow-[0_10px_30px_rgba(178,69,110,0.10)]">
-          <div className="mb-3">
-            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#DF7396]">
-              <Sparkles className="w-3 h-3 text-[#C99E82]" />
-              <span>قصتنا وهدفنا</span>
-            </span>
-            <h2 className="text-lg font-bold text-[#4F1B30] m-0 mt-0.5 leading-snug">
-              لماذا تختارين <span className="text-[#B2456E]">فيولا</span> لجمالك؟
-            </h2>
+        <div className="md:hidden overflow-hidden rounded-[28px] border border-[#EED5DF] bg-white shadow-[0_14px_34px_rgba(178,69,110,0.12)]">
+          <div className="relative overflow-hidden bg-gradient-to-br from-[#4F1B30] via-[#943459] to-[#DF7396] px-5 pb-6 pt-5 text-white">
+            <div className="absolute -left-8 -top-10 h-32 w-32 rounded-full border-[18px] border-white/10" />
+            <div className="relative flex items-start justify-between gap-4">
+              <div>
+                <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#F7C6D5]"><Sparkles className="h-3 w-3 text-[#C99E82]" /><span>قصتنا وهدفنا</span></span>
+                <h2 className="mt-1 text-xl font-black leading-tight text-white m-0">لماذا تختارين <span className="text-[#F7C6D5]">فيولا</span>؟</h2>
+              </div>
+              <div className="rounded-2xl border border-white/20 bg-white/10 p-2.5"><ViolaLogo variant="icon" className="h-10 w-10" /></div>
+            </div>
+            <p className="relative m-0 mt-4 text-[11px] font-medium leading-6 text-white/85">في فيولا نؤمن أن الجمال الحقيقي يبدأ من عناية لطيفة وطبيعية، لذلك نختار لكِ تجربة تجمع النقاء والرفاهية اليومية.</p>
           </div>
+          <div className="p-5">
+            <div className="mb-3 flex items-center justify-between"><span className="text-xs font-black text-[#4F1B30]">اختياراتنا لكِ</span><span className="text-[10px] font-bold text-[#B2456E]">جمال طبيعي بثقة</span></div>
 
           <ul className="space-y-2 list-none p-0 m-0 mb-4">
             {REASONS.map(reason => (
@@ -37,11 +41,11 @@ export default function StorySection() {
             ))}
           </ul>
 
-          <Link to="/products" className="btn-primary w-full justify-center text-xs">
+          <Link to="/products" className="btn-primary w-full justify-center rounded-full text-xs">
             <Leaf className="w-3.5 h-3.5" />
             <span>تسوقي منتجات فيولا</span>
             <ArrowLeft className="w-3.5 h-3.5" />
-          </Link>
+          </Link></div>
         </div>
 
         {/* Desktop View */}

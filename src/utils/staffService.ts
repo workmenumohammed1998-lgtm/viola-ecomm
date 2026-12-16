@@ -137,7 +137,15 @@ export async function recordAuditLog(params: {
 /** Fetch audit logs from Supabase with local fallback */
 export async function fetchAuditLogs(): Promise<{ logs: AuditLog[]; isFromDatabase: boolean }> {
   try {
-    const rows = await supabaseFetch<any>('audit_logs', '?order=created_at.desc&limit=500')
+    const rows: any[] = []
+    let offset = 0
+    const pageSize = 1000
+    while (true) {
+      const page = await supabaseFetch<any>('audit_logs', `?order=created_at.desc&limit=${pageSize}&offset=${offset}`)
+      rows.push(...page)
+      if (page.length < pageSize) break
+      offset += pageSize
+    }
     if (Array.isArray(rows) && rows.length >= 0) {
       const logs: AuditLog[] = rows.map(r => ({
         id: String(r.id),

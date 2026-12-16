@@ -110,25 +110,26 @@ function ProductCard({
           className={`w-full h-full transition-[transform,opacity] duration-500 group-hover:scale-105 ${isLogoFallback ? 'object-contain p-5' : 'object-cover'} ${imageLoaded ? 'opacity-100' : 'opacity-0'}`}
         />
 
-        {/* Discount / Featured Badges (Pill #DF7396 / Gold) */}
-        <div className="absolute top-2.5 right-2.5 flex flex-col items-end gap-1.5 z-10">
-          {displayOnSale && discountPercent > 0 && (
-            <span className="rounded-full bg-[#DF7396] text-white text-[10px] font-bold px-2.5 py-0.5 shadow-sm font-latin">
-              -{discountPercent}%
-            </span>
-          )}
-          {product.badge && (
-            <span className="rounded-full bg-[#C99E82] text-[#4F1B30] text-[10px] font-bold px-2.5 py-0.5 shadow-sm">
-              {product.badge}
-            </span>
-          )}
-          {product.isFeatured && !product.badge && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#F7E3EA]/95 text-[#B2456E] border border-[#C99E82]/60 text-[10px] font-bold px-2.5 py-0.5 shadow-xs">
-              <Sparkles className="w-2.5 h-2.5 text-[#C99E82] shrink-0" />
-              <span>مختارة</span>
-            </span>
-          )}
-        </div>
+        {/* Keep discount and product badge in separate corners to avoid collisions. */}
+        {displayOnSale && discountPercent > 0 && (
+          <span className="absolute top-12.5 left-2.5 z-10 rounded-full bg-[#DF7396] text-white text-[10px] font-bold px-2.5 py-0.5 shadow-sm font-latin">
+            -{discountPercent}%
+          </span>
+        )}
+        {(product.badge || product.isFeatured) && (
+          <div className="absolute top-2.5 right-2.5 z-10 max-w-[62%]">
+            {product.badge ? (
+              <span className="block truncate rounded-full bg-[#C99E82] text-[#4F1B30] text-[10px] font-bold px-2.5 py-0.5 shadow-sm">
+                {product.badge}
+              </span>
+            ) : (
+              <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-[#F7E3EA]/95 text-[#B2456E] border border-[#C99E82]/60 text-[10px] font-bold px-2.5 py-0.5 shadow-xs">
+                <Sparkles className="w-2.5 h-2.5 text-[#C99E82] shrink-0" />
+                <span>مختارة</span>
+              </span>
+            )}
+          </div>
+        )}
 
         {/* Favorite button */}
         {onToggleFavorite && (

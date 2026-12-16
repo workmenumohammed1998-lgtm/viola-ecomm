@@ -10,9 +10,7 @@ import {
   Minus,
   MessageCircle,
   ShieldCheck,
-  Gift,
   Heart,
-  Truck,
   Sparkles,
   Layers,
   Palette,
@@ -240,8 +238,8 @@ export default function ProductModal({
           )}
 
           <div className="hidden sm:flex mt-3 pt-3 border-t border-[#EED5DF] items-center gap-1.5 text-xs text-[#855A6B] font-semibold">
-            <Gift className="w-3.5 h-3.5 text-[#B2456E]" />
-            هدية فاخرة من تشكيلة فيولا
+            <ShieldCheck className="w-3.5 h-3.5 text-[#B2456E]" />
+            عناية صحية وطبيعية مختارة بعناية
           </div>
         </div>
 
@@ -256,11 +254,11 @@ export default function ProductModal({
               />
               <div className="min-w-0">
                 <p className="text-xs font-black text-[#B2456E] m-0 truncate">فيولا</p>
-                <p className="text-[10px] text-[#855A6B] m-0 mt-0.5 font-bold">للهدايا والتغليف الفاخر</p>
+                <p className="text-[10px] text-[#855A6B] m-0 mt-0.5 font-bold">منتجات عناية صحية وطبيعية</p>
               </div>
             </div>
             <span className="hidden sm:inline-flex text-[10px] font-bold text-[#B2456E] bg-[#F7E3EA] border border-[#EED5DF] rounded-full px-2.5 py-1 shrink-0">
-              تفاصيل الهدية
+              معلومات المنتج
             </span>
           </div>
 
@@ -392,7 +390,7 @@ export default function ProductModal({
             )}
 
             <p className="text-xs sm:text-sm text-[#855A6B] leading-relaxed mb-4 whitespace-pre-line font-medium">
-              {product.description || 'هدية وتنسيق فاخر من متجر فيولا، بتغليف فندقي مبتكر مع بطاقة إهداء أنيقة وتوصيل سريع.'}
+              {product.description || 'منتج عناية صحية وطبيعية 100%، مختار بعناية ليمنح بشرتك وشعرك وجسمك عناية لطيفة وفعّالة.'}
             </p>
 
             {/* Stock status indicator */}
@@ -433,12 +431,12 @@ export default function ProductModal({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-4">
               <div className="flex items-center gap-2 text-[11px] text-[#855A6B] bg-[#FBF5F6] p-2.5 rounded-xl border border-[#EED5DF] font-semibold">
-                <Heart className="w-3.5 h-3.5 text-[#B2456E] shrink-0" />
-                <span>تغليف فندقي وأشرطة فاخرة</span>
+                <ShieldCheck className="w-3.5 h-3.5 text-[#B2456E] shrink-0" />
+                <span>عناية صحية وطبية موثوقة</span>
               </div>
               <div className="flex items-center gap-2 text-[11px] text-[#855A6B] bg-[#FBF5F6] p-2.5 rounded-xl border border-[#EED5DF] font-semibold">
-                <Truck className="w-3.5 h-3.5 text-[#C99E82] shrink-0" />
-                <span>توصيل مباشر للمُهدى إليه</span>
+                <Sparkles className="w-3.5 h-3.5 text-[#C99E82] shrink-0" />
+                <span>مكونات طبيعية 100%</span>
               </div>
             </div>
           </div>
