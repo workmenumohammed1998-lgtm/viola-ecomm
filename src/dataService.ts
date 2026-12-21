@@ -56,7 +56,7 @@ const normalizeProduct = (row: any) => ({
 })
 const normalizeCategory = (row: any) => ({ ...row, id: String(row?.id ?? id()), name: String(row?.name ?? row?.name_ar ?? ''), slug: String(row?.slug ?? ''), description: row?.description ?? '', imageUrl: row?.imageUrl ?? row?.image_url ?? '', isVisible: row?.isVisible ?? row?.is_visible ?? true, order: Number(row?.order ?? row?.sort_order ?? 0) })
 export const PRODUCT_PAGE_SIZE = 48
-const PRODUCT_SELECT = 'id,category_id,name,description,price,discount_price,discount_start_date,discount_end_date,stock_quantity,low_stock_threshold,is_available,is_published,is_featured,images,variants,options,has_variants,sort_order,created_at,updated_at'
+const PRODUCT_SELECT = 'id,category_id,name,description,price,discount_price,discount_start_date,discount_end_date,stock_quantity,low_stock_threshold,is_available,is_published,is_featured,badge,images,variants,options,has_variants,sort_order,created_at,updated_at'
 export async function fetchProductsPage(offset = 0, limit = PRODUCT_PAGE_SIZE): Promise<any[]> {
   const rows = await supabaseFetch<any>('products', `?select=${PRODUCT_SELECT}&is_published=eq.true&order=created_at.desc&limit=${limit}&offset=${Math.max(0, offset)}`)
   return rows.map(normalizeProduct)
@@ -455,7 +455,10 @@ const promotionFromRow = (row: any) => {
   if (!normalized.targetLink && normalized.buttonUrl) normalized.targetLink = normalized.buttonUrl
   return normalized
 }
-export const subscribeToPromotions = (onSuccess: (x: any[]) => void, onError?: (e: Error) => void) => { void fetchAllRows<any>('promotions', '?select=id,title,description,image_url,button_text,button_url,is_active,display_order,type,start_date,end_date&is_active=eq.true&order=display_order.asc').then(data => onSuccess(data.map(promotionFromRow))).catch(e => { onError?.(e); onSuccess([]) }); return () => {} }
+// Do not filter inactive promotions here. RLS still hides inactive rows from
+// public visitors, while authenticated admins need to be able to edit and
+// re-enable them from the dashboard.
+export const subscribeToPromotions = (onSuccess: (x: any[]) => void, onError?: (e: Error) => void) => { void fetchAllRows<any>('promotions', '?select=id,title,description,image_url,button_text,button_url,is_active,display_order,type,start_date,end_date&order=display_order.asc').then(data => onSuccess(data.map(promotionFromRow))).catch(e => { onError?.(e); onSuccess([]) }); return () => {} }
 const productPayload = (p: any) => ({
   name: p.name ?? '',
   slug: p.slug ?? '',
@@ -942,9 +945,27 @@ const promotionPayload = (p: any) => ({
 export async function addPromotion(p: any) { const rows = await supabaseRequest<any[]>('promotions', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify(promotionPayload(p)) }); return String(rows[0].id) }
 export async function updatePromotion(id: string, p: any) {
   const previousRows = await supabaseFetch<any>('promotions', `?id=eq.${encodeURIComponent(id)}&limit=1`)
-  await supabaseRequest('promotions', { method: 'PATCH', body: JSON.stringify(promotionPayload(p)) }, `?id=eq.${encodeURIComponent(id)}`)
+  const previous = previousRows[0]
+  if (!previous) throw new Error('لم يتم العثور على الترويج المطلوب في قاعدة البيانات.')
+
+  // PATCH handlers often receive only one changed field (for example
+  // { isActive: false }). Build the payload from the persisted row first so
+  // omitted fields are never replaced with empty defaults.
+  const merged = {
+    ...promotionFromRow(previous),
+    ...p,
+    id,
+  }
+  const rows = await supabaseRequest<any[]>('promotions', {
+    method: 'PATCH',
+    headers: { Prefer: 'return=representation' },
+    body: JSON.stringify(promotionPayload(merged)),
+  }, `?id=eq.${encodeURIComponent(id)}`)
+  if (!Array.isArray(rows) || rows.length === 0) {
+    throw new Error('لم يتم تحديث الترويج في قاعدة البيانات.')
+  }
   const oldUrl = previousRows[0]?.imageUrl || previousRows[0]?.image_url || ''
-  const nextUrl = p.imageUrl || p.image_url || ''
+  const nextUrl = merged.imageUrl || merged.image_url || ''
   await deleteStorageUrls(oldUrl && oldUrl !== nextUrl && isPromotionOwnedImage(oldUrl) ? [oldUrl] : [])
 }
 export async function deletePromotion(id: string) {

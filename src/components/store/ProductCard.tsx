@@ -1,5 +1,5 @@
 import { memo, useMemo, useState } from 'react'
-import { Eye, ShoppingCart, Check, Heart, Layers, Sparkles } from 'lucide-react'
+import { Eye, ShoppingCart, Check, Heart, Layers } from 'lucide-react'
 import type { CartItem, Product } from '../../types'
 import { useCurrency } from '../../context/CurrencyContext'
 import { getEffectiveProductPrice } from '../../utils/commerce'
@@ -112,25 +112,10 @@ function ProductCard({
 
         {/* Keep discount and product badge in separate corners to avoid collisions. */}
         {displayOnSale && discountPercent > 0 && (
-          <span className="absolute top-12.5 left-2.5 z-10 rounded-full bg-[#DF7396] text-white text-[10px] font-bold px-2.5 py-0.5 shadow-sm font-latin">
+          <span className="absolute top-2.5 right-2.5 z-10 rounded-full bg-[#DF7396] text-white text-[10px] font-bold px-2.5 py-0.5 shadow-sm font-latin">
             -{discountPercent}%
           </span>
         )}
-        {(product.badge || product.isFeatured) && (
-          <div className="absolute top-2.5 right-2.5 z-10 max-w-[62%]">
-            {product.badge ? (
-              <span className="block truncate rounded-full bg-[#C99E82] text-[#4F1B30] text-[10px] font-bold px-2.5 py-0.5 shadow-sm">
-                {product.badge}
-              </span>
-            ) : (
-              <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-[#F7E3EA]/95 text-[#B2456E] border border-[#C99E82]/60 text-[10px] font-bold px-2.5 py-0.5 shadow-xs">
-                <Sparkles className="w-2.5 h-2.5 text-[#C99E82] shrink-0" />
-                <span>مختارة</span>
-              </span>
-            )}
-          </div>
-        )}
-
         {/* Favorite button */}
         {onToggleFavorite && (
           <button
@@ -174,9 +159,16 @@ function ProductCard({
           </span>
         )}
 
-        <h3 className="text-sm sm:text-base font-bold text-[#4F1B30] m-0 mb-2 leading-snug line-clamp-2 group-hover:text-[#B2456E] transition-colors">
-          {product.name}
-        </h3>
+        <div className="flex items-center justify-center gap-2 mb-2 min-w-0">
+          <h3 className="min-w-0 text-sm sm:text-base font-bold text-[#4F1B30] m-0 leading-snug line-clamp-2 group-hover:text-[#B2456E] transition-colors">
+            {product.name}
+          </h3>
+          {product.badge && (
+            <span className="shrink-0 max-w-[38%] inline-flex items-center justify-center rounded-full bg-[#F7E3EA] border border-[#EED5DF] px-2.5 py-1 text-[9px] font-bold text-[#B2456E] truncate">
+              {product.badge}
+            </span>
+          )}
+        </div>
 
         {(variantLabel || lowStock) && (
           <div className="flex items-center justify-center gap-1.5 flex-wrap mb-2">

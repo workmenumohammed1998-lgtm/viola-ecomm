@@ -50,6 +50,7 @@ const EMPTY_FORM = {
   description: '',
   price: '',
   salePrice: '',
+  saleType: 'fixed' as 'fixed' | 'percentage',
   saleStartDate: '',
   saleEndDate: '',
   categoryId: '',
@@ -121,6 +122,7 @@ export default function AdminProducts({
       description: p.description,
       price: String(p.price),
       salePrice: p.salePrice ? String(p.salePrice) : '',
+      saleType: 'fixed',
       saleStartDate: p.saleStartDate ?? '',
       saleEndDate: p.saleEndDate ?? '',
       categoryId: p.categoryId,
@@ -295,10 +297,17 @@ export default function AdminProducts({
       return
     }
     const basePriceNumber = Number(draft.price)
-    const salePriceNumber = draft.salePrice ? Number(draft.salePrice) : 0
-    if (salePriceNumber > 0) {
-      if (!Number.isFinite(salePriceNumber) || salePriceNumber >= basePriceNumber) {
-        notify('يجب أن يكون سعر التخفيض أقل من السعر الأساسي.', 'error')
+    const saleInputNumber = draft.salePrice ? Number(draft.salePrice) : 0
+    const salePriceNumber = draft.saleType === 'percentage'
+      ? basePriceNumber * (1 - saleInputNumber / 100)
+      : saleInputNumber
+    if (saleInputNumber > 0) {
+      if (!Number.isFinite(saleInputNumber) || (draft.saleType === 'percentage'
+        ? saleInputNumber <= 0 || saleInputNumber >= 100
+        : salePriceNumber >= basePriceNumber)) {
+        notify(draft.saleType === 'percentage'
+          ? 'يجب أن تكون نسبة التخفيض أكبر من 0 وأقل من 100.'
+          : 'يجب أن يكون سعر التخفيض أقل من السعر الأساسي.', 'error')
         return
       }
       if (!draft.saleStartDate || !draft.saleEndDate) {
@@ -370,7 +379,7 @@ export default function AdminProducts({
             name: draft.name.trim(),
             description: draft.description.trim(),
             price: catalogPrice,
-            salePrice: hasVariants ? undefined : (draft.salePrice ? Number(draft.salePrice) : undefined),
+            salePrice: hasVariants ? undefined : (salePriceNumber > 0 ? Math.round(salePriceNumber * 100) / 100 : undefined),
             saleStartDate: hasVariants ? undefined : (draft.saleStartDate || undefined),
             saleEndDate: hasVariants ? undefined : (draft.saleEndDate || undefined),
             categoryId: draft.categoryId,
@@ -395,7 +404,7 @@ export default function AdminProducts({
             slug: draft.name.trim().toLowerCase().replace(/\s+/g, '-'),
             description: draft.description.trim(),
             price: catalogPrice,
-            salePrice: hasVariants ? undefined : (draft.salePrice ? Number(draft.salePrice) : undefined),
+            salePrice: hasVariants ? undefined : (salePriceNumber > 0 ? Math.round(salePriceNumber * 100) / 100 : undefined),
             saleStartDate: hasVariants ? undefined : (draft.saleStartDate || undefined),
             saleEndDate: hasVariants ? undefined : (draft.saleEndDate || undefined),
             categoryId: draft.categoryId,
@@ -1237,15 +1246,31 @@ export default function AdminProducts({
                       <p className="text-xs font-bold text-[#4F1B30] m-0">عرض تخفيض لفترة محدودة (اختياري)</p>
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <div>
-                          <label className="block text-[11px] font-semibold text-[#855A6B] mb-1">سعر التخفيض (شيكل)</label>
+                          <label className="block text-[11px] font-semibold text-[#855A6B] mb-1">نوع التخفيض</label>
+                          <select
+                            value={draft.saleType}
+                            onChange={e => setDraft(d => ({ ...d, saleType: e.target.value as 'fixed' | 'percentage' }))}
+                            className="w-full bg-white border border-[#EED5DF] rounded-xl px-3 py-2.5 text-xs text-[#4F1B30] outline-none focus:border-[#B2456E] transition-all"
+                          >
+                            <option value="fixed">سعر ثابت (شيكل)</option>
+                            <option value="percentage">نسبة مئوية (%)</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-semibold text-[#855A6B] mb-1">{draft.saleType === 'percentage' ? 'نسبة التخفيض (%)' : 'سعر التخفيض (شيكل)'}</label>
                           <input
                             type="number"
-                            min="1"
+                            min="0"
+                            max={draft.saleType === 'percentage' ? '99.99' : undefined}
+                            step="0.01"
                             value={draft.salePrice}
                             onChange={e => setDraft(d => ({ ...d, salePrice: e.target.value }))}
-                            placeholder="مثال: 220"
+                            placeholder={draft.saleType === 'percentage' ? 'مثال: 20' : 'مثال: 220'}
                             className="w-full bg-white border border-[#EED5DF] rounded-xl px-3 py-2 text-xs text-[#4F1B30] outline-none focus:border-[#B2456E] transition-all"
                           />
+                          {draft.saleType === 'percentage' && draft.salePrice && Number.isFinite(Number(draft.salePrice)) && Number(draft.salePrice) > 0 && Number(draft.salePrice) < 100 && (
+                            <p className="text-[10px] text-emerald-700 mt-1 m-0">سيُحفظ السعر النهائي: {(Number(draft.price) * (1 - Number(draft.salePrice) / 100)).toFixed(2)} شيكل</p>
+                          )}
                         </div>
                         <div>
                           <label className="block text-[11px] font-semibold text-[#855A6B] mb-1">يبدأ من تاريخ</label>
