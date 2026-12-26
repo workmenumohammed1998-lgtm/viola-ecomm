@@ -842,41 +842,52 @@ export async function deleteOrder(id: string) {
 }
 export async function fetchOrderForTracking(orderQuery: string, phoneQuery?: string) {
   const cleanId = orderQuery.trim().replace(/^#/, '')
-  if (!cleanId) return null
+  const cleanPhone = (phoneQuery || '').replace(/\D/g, '').slice(-7)
+  if (!cleanId && cleanPhone.length < 7) return null
   if (import.meta.env.VITE_DATA_MODE === 'supabase') {
     try {
       const tracked = await supabaseRpc<any>('track_order', { p_order_query: cleanId, p_phone: phoneQuery?.trim() || '' })
       if (tracked) return tracked
-      // Fallback: search by id directly (phone not required)
-      const query = cleanId.length < 32
-        ? `?id=ilike.${encodeURIComponent(cleanId)}%&is_archived=eq.false&limit=1`
-        : `?id=eq.${encodeURIComponent(cleanId)}&is_archived=eq.false&limit=1`
-      const rows = await supabaseFetch<any>('orders', query)
+      const query = cleanId
+        ? (cleanId.length < 32
+          ? `?id=ilike.${encodeURIComponent(cleanId)}%&is_archived=eq.false&limit=5`
+          : `?id=eq.${encodeURIComponent(cleanId)}&is_archived=eq.false&limit=5`)
+        : `?phone=eq.${encodeURIComponent(phoneQuery?.trim() || '')}&is_archived=eq.false&limit=5`
+      let rows = await supabaseFetch<any>('orders', query)
+      // Phone numbers may be stored with spaces, dashes, or a country prefix.
+      // If an exact REST match fails, load a bounded recent set and compare
+      // only the normalized last seven digits locally.
+      if (!cleanId && rows.length === 0) {
+        rows = await supabaseFetch<any>('orders', '?is_archived=eq.false&order=created_at.desc&limit=1000')
+      }
       if (!rows || rows.length === 0) return null
+      // An order ID is the strongest identifier; do not let an optional,
+      // stale phone field invalidate a valid order-number search.
+      if (cleanId) return fromRow(rows[0])
+      if (cleanPhone.length >= 7) {
+        const matched = rows.find((row: any) => String(row.phone || '').replace(/\D/g, '').slice(-7) === cleanPhone)
+        return matched ? fromRow(matched) : null
+      }
       return fromRow(rows[0])
     } catch (err) {
       console.error('Secure order tracking failed:', err)
       return null
     }
   }
-  let query = `?id=eq.${encodeURIComponent(cleanId)}`
-  if (cleanId.length < 32) {
+  let query = cleanId ? `?id=eq.${encodeURIComponent(cleanId)}` : `?phone=eq.${encodeURIComponent(phoneQuery?.trim() || '')}`
+  if (cleanId && cleanId.length < 32) {
     query = `?id=ilike.${encodeURIComponent(cleanId)}%`
   }
   try {
     const rows = await supabaseFetch<any>('orders', `${query}&limit=5`)
     if (!rows || rows.length === 0) return null
     const list = rows.map(fromRow)
-    if (phoneQuery && phoneQuery.trim()) {
-      const cleanPhone = phoneQuery.replace(/\D/g, '').slice(-7)
-      const matched = list.find((o: any) => {
-        if (!o.phone) return false
-        const p = String(o.phone).replace(/\D/g, '')
-        return p.includes(cleanPhone)
-      })
-      return matched || null
-    }
-    return list[0] || null
+    const matched = cleanId ? list[0] : cleanPhone.length >= 7 ? list.find((o: any) => {
+      if (!o.phone) return false
+      const p = String(o.phone).replace(/\D/g, '')
+      return p.slice(-7) === cleanPhone
+    }) : list[0]
+    return matched || null
   } catch (err) {
     console.error('Error fetching order for tracking:', err)
     return null

@@ -272,12 +272,30 @@ export default function CheckoutModal({
     }
   }
 
+  function handlePaymentMethodChange(value: PaymentMethodId) {
+    // A receipt is tied to the payment method it was issued for. Never reuse
+    // an attachment after switching to another bank/wallet (or to cash).
+    if (value !== paymentMethodId) {
+      setReceiptFile(null)
+      setReceiptPreview(null)
+      setPaymentRefInput('')
+    }
+    setPaymentMethodId(value)
+    setFormError('')
+  }
+
   async function submit(e: FormEvent) {
     e.preventDefault()
     if (!ordersEnabled || saving) return
 
     if (!selectedPaymentMethod || !paymentMethodId) {
       setFormError('يرجى اختيار طريقة الدفع المناسبة قبل تأكيد الطلب.')
+      return
+    }
+
+    if (requiresReceipt && !receiptFile) {
+      setFormError('رفع إشعار الدفع مطلوب قبل تأكيد الطلب لهذه الطريقة.')
+      setStep(2)
       return
     }
 
@@ -636,7 +654,7 @@ export default function CheckoutModal({
                     <PaymentMethodSelect
                       methods={enabledPaymentMethods}
                       value={paymentMethodId}
-                      onChange={value => { setPaymentMethodId(value); setFormError('') }}
+                      onChange={handlePaymentMethodChange}
                       disabled={!ordersEnabled}
                     />
                     {selectedPaymentMethod && <PaymentDetails method={selectedPaymentMethod} />}
@@ -647,10 +665,10 @@ export default function CheckoutModal({
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-2">
                             <Receipt className="w-4 h-4 text-[#B2456E]" />
-                            <span className="text-xs font-bold text-[#4F1B30]">إشعار أو وصل التحويل</span>
+                            <span className="text-xs font-bold text-[#4F1B30]">إشعار أو وصل التحويل <span className="text-red-500">*</span></span>
                           </div>
                           <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
-                            يُسرّع تأكيد الدفع والتجهيز
+                            مطلوب لتأكيد الطلب
                           </span>
                         </div>
 

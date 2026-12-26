@@ -149,6 +149,17 @@ async function authorizedFetch(requestUrl: string, options: RequestInit = {}): P
     }
   }
 
+  // A stale access token can remain in browser storage after a project key or
+  // session changes. Public storefront requests must still be able to use the
+  // configured publishable key instead of failing with a misleading 401.
+  if (response.status === 401 && getAccessToken() !== anonKey) {
+    clearSupabaseSession()
+    response = await fetch(requestUrl, {
+      ...options,
+      headers: buildHeaders(anonKey),
+    })
+  }
+
   return response
 }
 

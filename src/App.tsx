@@ -908,6 +908,27 @@ export default function App() {
       cart.clear()
       setOrderConfirmation({ orderId, order: fullCreatedOrder, hasReceipt: Boolean(details.paymentReceiptUrl) })
 
+      void recordAuditLog({
+        action: 'order_create',
+        actionLabel: 'إنشاء طلب جديد',
+        entity: 'order',
+        entityId: orderId,
+        entityName: details.customer,
+        details: `إنشاء الطلب #${orderId.slice(-6)} للزبون «${details.customer}» بقيمة ${orderTotal} ₪ — ${newOrderData.itemsCount} قطعة — طريقة الدفع: ${selectedPaymentMethod.label}${details.paymentReceiptUrl ? ' — تم إرفاق إشعار الدفع' : ''}`,
+        user: null,
+      })
+      if (details.paymentReceiptUrl) {
+        void recordAuditLog({
+          action: 'order_receipt_upload',
+          actionLabel: 'رفع إشعار دفع مع الطلب',
+          entity: 'order',
+          entityId: orderId,
+          entityName: details.customer,
+          details: `تم إرفاق إشعار دفع بالطلب #${orderId.slice(-6)} قبل الإرسال — طريقة الدفع: ${selectedPaymentMethod.label}`,
+          user: null,
+        })
+      }
+
       // Send external push alert to admin phone (Telegram Bot) immediately!
       void sendTelegramOrderAlert(fullCreatedOrder, settings)
 
@@ -1012,6 +1033,15 @@ export default function App() {
         })
         cart.clear()
         setOrderConfirmation({ orderId: tempId, order: offlineOrder, hasReceipt: Boolean(details.paymentReceiptUrl) })
+        void recordAuditLog({
+          action: 'order_create',
+          actionLabel: 'حفظ طلب دون اتصال',
+          entity: 'order',
+          entityId: tempId,
+          entityName: details.customer,
+          details: `حُفظ الطلب #${tempId.slice(-6)} محلياً بانتظار المزامنة — الزبون: «${details.customer}» — القيمة: ${orderTotal} ₪${details.paymentReceiptUrl ? ' — يتضمن إشعار دفع' : ''}`,
+          user: null,
+        })
         notify('تم حفظ طلبك محلياً لعدم توفر الإنترنت — سيُرسل تلقائياً فور عودة الاتصال ✓', 'info')
         return true
       }
@@ -1361,12 +1391,12 @@ export default function App() {
       setOrders(prev => prev.map(o => o.id === id ? { ...o, status, paymentStatus: nextPaymentStatus } : o))
       notify(`تم تحديث حالة الطلب إلى "${status}"${status === 'ملغي' ? ' وإلغاء حالة الدفع' : ''}`)
       void recordAuditLog({
-        action: 'order_status_update',
-        actionLabel: 'تحديث حالة طلب',
+        action: status === 'ملغي' ? 'order_cancel' : 'order_status_update',
+        actionLabel: status === 'ملغي' ? 'إلغاء طلب' : 'تحديث حالة طلب',
         entity: 'order',
         entityId: id,
         entityName: currentOrder?.customer || id,
-        details: `تحديث حالة الطلب #${id.slice(-6)} إلى «${status}» (الزبون: ${currentOrder?.customer || '—'})`,
+        details: `تغيير حالة الطلب #${id.slice(-6)} من «${currentOrder?.status || '—'}» إلى «${status}» — الزبون: ${currentOrder?.customer || '—'} — الدفع: ${nextPaymentStatus}`,
         user: adminUser,
       })
     } catch (err) {
@@ -1379,6 +1409,15 @@ export default function App() {
           restoreStock: status === 'ملغي' && currentOrder?.status !== 'ملغي',
         })
         setOrders(prev => prev.map(o => o.id === id ? { ...o, status, paymentStatus: nextPaymentStatus } : o))
+        void recordAuditLog({
+          action: status === 'ملغي' ? 'order_cancel' : 'order_status_update',
+          actionLabel: status === 'ملغي' ? 'تسجيل إلغاء طلب دون اتصال' : 'تسجيل تحديث طلب دون اتصال',
+          entity: 'order',
+          entityId: id,
+          entityName: currentOrder?.customer || id,
+          details: `حُفظ تغيير حالة الطلب #${id.slice(-6)} محلياً بانتظار المزامنة: «${currentOrder?.status || '—'}» ← «${status}»`,
+          user: adminUser,
+        })
         notify('تم حفظ تغيير الحالة محلياً — سيُرسل فور عودة الإنترنت.', 'info')
         return
       }
@@ -1415,6 +1454,39 @@ export default function App() {
       }
       setOrders(prev => prev.map(item => item.id === normalizedOrder.id ? normalizedOrder : item))
       notify('تم حفظ تعديلات الطلب بنجاح')
+      const orderLabel = `#${normalizedOrder.id.slice(-6)}`
+      const orderName = normalizedOrder.customer || normalizedOrder.id
+      if (currentOrder?.paymentStatus !== 'paid' && normalizedOrder.paymentStatus === 'paid') {
+        void recordAuditLog({
+          action: 'order_payment_confirm',
+          actionLabel: 'اعتماد دفع طلب',
+          entity: 'order',
+          entityId: normalizedOrder.id,
+          entityName: orderName,
+          details: `تم اعتماد الدفع للطلب ${orderLabel} — الزبون: ${orderName} — الطريقة: ${normalizedOrder.paymentMethodLabel || normalizedOrder.paymentMethod || '—'} — المرجع: ${normalizedOrder.paymentReference || '—'}`,
+          user: adminUser,
+        })
+      }
+      if (normalizedOrder.paymentReceiptUrl && normalizedOrder.paymentReceiptUrl !== currentOrder?.paymentReceiptUrl) {
+        void recordAuditLog({
+          action: 'order_receipt_upload',
+          actionLabel: 'إضافة إشعار دفع لطلب',
+          entity: 'order',
+          entityId: normalizedOrder.id,
+          entityName: orderName,
+          details: `تمت إضافة إشعار دفع إلى الطلب ${orderLabel} — الزبون: ${orderName}`,
+          user: adminUser,
+        })
+      }
+      void recordAuditLog({
+        action: normalizedOrder.status === 'ملغي' ? 'order_cancel' : 'order_update',
+        actionLabel: normalizedOrder.status === 'ملغي' ? 'إلغاء طلب' : 'تعديل بيانات طلب',
+        entity: 'order',
+        entityId: normalizedOrder.id,
+        entityName: orderName,
+        details: `حفظ تعديل الطلب ${orderLabel} — الحالة: ${normalizedOrder.status} — الدفع: ${normalizedOrder.paymentStatus || 'pending'} — الزبون: ${orderName}`,
+        user: adminUser,
+      })
     } catch (err) {
       if (isNetworkError(err)) {
         reportNetworkOnline(false)
@@ -1424,6 +1496,15 @@ export default function App() {
           restoreStock: normalizedOrder.status === 'ملغي' && currentOrder?.status !== 'ملغي',
         })
         setOrders(prev => prev.map(item => item.id === normalizedOrder.id ? normalizedOrder : item))
+        void recordAuditLog({
+          action: normalizedOrder.status === 'ملغي' ? 'order_cancel' : 'order_update',
+          actionLabel: normalizedOrder.status === 'ملغي' ? 'تسجيل إلغاء طلب دون اتصال' : 'تسجيل تعديل طلب دون اتصال',
+          entity: 'order',
+          entityId: normalizedOrder.id,
+          entityName: normalizedOrder.customer || normalizedOrder.id,
+          details: `حُفظ تعديل الطلب #${normalizedOrder.id.slice(-6)} محلياً بانتظار المزامنة — الحالة: ${normalizedOrder.status} — الدفع: ${normalizedOrder.paymentStatus || 'pending'}`,
+          user: adminUser,
+        })
         notify('تم حفظ تعديلات الطلب محلياً — ستُزامن فور عودة الإنترنت.', 'info')
         return
       }
@@ -1443,6 +1524,15 @@ export default function App() {
       await deleteOrder(id)
       setOrders(prev => prev.filter(order => order.id !== id))
       notify('تم حذف الطلب بنجاح')
+      void recordAuditLog({
+        action: 'order_delete',
+        actionLabel: 'حذف طلب',
+        entity: 'order',
+        entityId: id,
+        entityName: currentOrder?.customer || id,
+        details: `حذف الطلب #${id.slice(-6)} نهائياً — الزبون: ${currentOrder?.customer || '—'} — القيمة: ${currentOrder?.total ?? '—'} ₪ — الحالة السابقة: ${currentOrder?.status || '—'}`,
+        user: adminUser,
+      })
     } catch (err) {
       if (isNetworkError(err)) {
         reportNetworkOnline(false)
@@ -1451,6 +1541,15 @@ export default function App() {
           restoreStock: Boolean(currentOrder && currentOrder.status !== 'ملغي'),
         })
         setOrders(prev => prev.filter(order => order.id !== id))
+        void recordAuditLog({
+          action: 'order_delete',
+          actionLabel: 'تسجيل حذف طلب دون اتصال',
+          entity: 'order',
+          entityId: id,
+          entityName: currentOrder?.customer || id,
+          details: `حُفظ حذف الطلب #${id.slice(-6)} محلياً بانتظار التنفيذ — الزبون: ${currentOrder?.customer || '—'}`,
+          user: adminUser,
+        })
         notify('تم تسجيل حذف الطلب محلياً — سيُنفّذ فور عودة الإنترنت.', 'info')
         return
       }

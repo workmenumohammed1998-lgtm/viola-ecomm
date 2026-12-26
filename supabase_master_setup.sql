@@ -1308,14 +1308,16 @@ declare
   q text := regexp_replace(coalesce(trim(p_order_query), ''), '^#', '');
   phone_digits text := right(regexp_replace(coalesce(p_phone, ''), '\D', '', 'g'), 7);
 begin
-  if q = '' or length(phone_digits) < 7 then
+  if q = '' and length(phone_digits) < 7 then
     return null;
   end if;
 
   select * into r from public.orders o
-  where (o.id = q or (length(q) < 32 and o.id ilike q || '%'))
+  where (
+    (q <> '' and (o.id = q or (length(q) < 32 and o.id ilike q || '%')))
+    or (length(phone_digits) >= 7 and right(regexp_replace(coalesce(o.phone, ''), '\D', '', 'g'), 7) = phone_digits)
+  )
     and not coalesce(o.is_archived, false)
-    and right(regexp_replace(coalesce(o.phone, ''), '\D', '', 'g'), 7) = phone_digits
   order by o.created_at desc
   limit 1;
 

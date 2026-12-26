@@ -118,7 +118,7 @@ export default function TrackOrderPage({ settings }: Props) {
 
   // Auto-search if query param present
   useEffect(() => {
-    if (initialOrderId) {
+    if (initialOrderId || initialPhone) {
       setOrderQuery(initialOrderId)
       if (initialPhone) setPhoneQuery(initialPhone)
       void performSearch(initialOrderId, initialPhone || undefined)
@@ -127,15 +127,22 @@ export default function TrackOrderPage({ settings }: Props) {
 
   async function performSearch(id: string, phone?: string) {
     const trimmedId = id.trim().replace(/^#/, '')
+    const trimmedPhone = phone?.trim() || ''
     if (!trimmedId) {
-      setError('يرجى إدخال رقم الطلب')
+      if (trimmedPhone.replace(/\D/g, '').length < 7) {
+        setError('يرجى إدخال رقم الطلب أو رقم الجوال للبحث.')
+        return
+      }
+    }
+    if (trimmedPhone && trimmedPhone.replace(/\D/g, '').length < 7) {
+      setError('رقم الجوال يجب أن يحتوي على 7 أرقام على الأقل.')
       return
     }
 
     setLoading(true)
     setError(null)
     try {
-      const found = await fetchOrderForTracking(trimmedId, phone)
+      const found = await fetchOrderForTracking(trimmedId, trimmedPhone)
       if (!found) {
         setError('لم نتمكن من العثور على طلب بهذه البيانات. تأكد من رقم الطلب ورقم الهاتف أو تواصل معنا عبر واتساب.')
         setOrder(null)
@@ -164,11 +171,15 @@ export default function TrackOrderPage({ settings }: Props) {
 
   function handleSearchSubmit(e: React.FormEvent) {
     e.preventDefault()
-    if (!orderQuery.trim()) return
-    const nextParams: Record<string, string> = { order: orderQuery.trim() }
+    if (!orderQuery.trim() && phoneQuery.replace(/\D/g, '').length < 7) {
+      setError('يرجى إدخال رقم الطلب أو رقم الجوال للبحث.')
+      return
+    }
+    const nextParams: Record<string, string> = {}
+    if (orderQuery.trim()) nextParams.order = orderQuery.trim()
     if (phoneQuery.trim()) nextParams.phone = phoneQuery.trim()
     setSearchParams(nextParams)
-    void performSearch(orderQuery, phoneQuery.trim() || undefined)
+    void performSearch(orderQuery, phoneQuery.trim())
   }
 
   function handleRecentOrderClick(rec: RecentOrderRef) {
@@ -260,7 +271,7 @@ export default function TrackOrderPage({ settings }: Props) {
                   type="tel"
                   value={phoneQuery}
                   onChange={(e) => setPhoneQuery(e.target.value)}
-                  placeholder="رقم الهاتف (اختياري)"
+                  placeholder="رقم الجوال (اختياري إذا وُجد رقم الطلب)"
                   className="w-full px-4 py-3 text-xs sm:text-sm rounded-2xl border border-[#EED5DF] bg-[#FBF5F6]/50 focus:bg-white focus:border-[#B2456E] focus:outline-none transition-colors text-left"
                   dir="ltr"
                 />
@@ -268,7 +279,7 @@ export default function TrackOrderPage({ settings }: Props) {
 
               <button
                 type="submit"
-                disabled={loading || !orderQuery.trim()}
+                disabled={loading || (!orderQuery.trim() && phoneQuery.replace(/\D/g, '').length < 7)}
                 className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-2xl bg-[#B2456E] hover:bg-[#943459] disabled:opacity-50 text-white text-xs sm:text-sm font-bold shadow-xs transition-colors cursor-pointer shrink-0"
               >
                 {loading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
